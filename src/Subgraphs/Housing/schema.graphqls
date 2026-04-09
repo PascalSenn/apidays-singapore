@@ -1,0 +1,47 @@
+schema {
+  query: Query
+}
+
+type Area {
+  resaleSummary: ResaleSummary
+  recentTransactions(limit: Int! = 10): [ResaleTransaction!]!
+  name: String!
+}
+
+type PriceRange {
+  min: Float!
+  max: Float!
+}
+
+type Query {
+  areaByName(name: String!): Area @lookup @internal
+}
+
+type ResaleSummary {
+  medianPrice: Float!
+  averagePrice: Float!
+  transactionCount: Int!
+  averagePricePerSqm: Float!
+  mostCommonFlatType: String!
+  priceRange: PriceRange!
+}
+
+type ResaleTransaction {
+  month: String!
+  flatType: String!
+  block: String!
+  streetName: String!
+  storeyRange: String!
+  floorAreaSqm: Float!
+  resalePrice: Float!
+  remainingLease: String!
+}
+
+directive @internal on OBJECT | FIELD_DEFINITION
+
+"""
+The @lookup directive is used within a source schema to specify output fields
+that can be used by the distributed GraphQL executor to resolve an entity by
+a stable key.
+"""
+directive @lookup on FIELD_DEFINITION

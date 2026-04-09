@@ -1,0 +1,24 @@
+# Get all five regions with weather forecast and air quality
+query RegionsOverview {
+  regions {
+    name
+    latitude
+    longitude
+    forecast {
+      forecast
+      temperatureLow
+      temperatureHigh
+      humidityLow
+      humidityHigh
+      windSpeed
+      windDirection
+    }
+    airQuality {
+      psiTwentyFourHourly
+      pm25
+      hazardLevel
+      dominantPollutant
+      outdoorActivitySafe
+    }
+  }
+}

@@ -1,0 +1,38 @@
+schema {
+  query: Query
+}
+
+type Area {
+  activeDengueClusters: [DengueCluster!]!
+  dengueRiskLevel: DengueRiskLevel!
+  name: String!
+}
+
+type DengueCluster {
+  locality: String!
+  caseCount: Int!
+  breedingSitesHomes: Int!
+  breedingSitesPublicPlaces: Int!
+  breedingSitesConstruction: Int!
+}
+
+type Query {
+  areaByName(name: String!): Area @lookup @internal
+  allDengueClusters: [DengueCluster!]!
+}
+
+enum DengueRiskLevel {
+  NONE
+  LOW
+  MODERATE
+  HIGH
+}
+
+directive @internal on OBJECT | FIELD_DEFINITION
+
+"""
+The @lookup directive is used within a source schema to specify output fields
+that can be used by the distributed GraphQL executor to resolve an entity by
+a stable key.
+"""
+directive @lookup on FIELD_DEFINITION

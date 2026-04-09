@@ -1,0 +1,11 @@
+# City-wide traffic snapshot
+query TrafficSnapshot {
+  trafficCameras {
+    cameraId
+    latitude
+    longitude
+    imageUrl
+    timestamp
+  }
+  totalAvailableTaxis
+}

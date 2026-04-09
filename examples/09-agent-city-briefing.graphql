@@ -1,0 +1,40 @@
+# AI Agent query: "Give me a morning briefing for Singapore"
+# A single query that an AI assistant could use to generate
+# a comprehensive daily briefing — replaces dozens of REST calls
+query MorningBriefing {
+  # National weather outlook
+  fourDayForecast {
+    date
+    forecast
+    temperatureLow
+    temperatureHigh
+  }
+
+  # UV and air quality
+  uvIndex {
+    value
+    descriptor
+  }
+
+  # Regional breakdown
+  regions {
+    name
+    forecast {
+      forecast
+      temperatureHigh
+      windSpeed
+    }
+    airQuality {
+      hazardLevel
+      outdoorActivitySafe
+    }
+  }
+
+  # City-wide stats
+  totalAvailableTaxis
+  allDengueClusters {
+    locality
+    caseCount
+  }
+  totalPopulation
+}

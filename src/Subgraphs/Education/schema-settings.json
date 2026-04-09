@@ -1,0 +1,14 @@
+{
+  "name": "education-api",
+  "transports": {
+    "http": {
+      "clientName": "fusion",
+      "url": "{{API_URL}}"
+    }
+  },
+  "environments": {
+    "aspire": {
+      "API_URL": "http://education-api/graphql"
+    }
+  }
+}

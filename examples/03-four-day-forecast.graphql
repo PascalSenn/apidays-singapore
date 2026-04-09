@@ -1,0 +1,13 @@
+# National 4-day weather forecast
+query FourDayForecast {
+  fourDayForecast {
+    date
+    forecast
+    temperatureLow
+    temperatureHigh
+    humidityLow
+    humidityHigh
+    windSpeed
+    windDirection
+  }
+}

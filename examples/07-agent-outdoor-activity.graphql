@@ -1,0 +1,29 @@
+# AI Agent query: "Is it safe to exercise outdoors in Bishan?"
+# Demonstrates precision — one query, exactly the fields an agent needs
+query IsOutdoorActivitySafe($area: String!) {
+  areaByName(name: $area) {
+    name
+    forecast
+    region {
+      name
+      forecast {
+        forecast
+        temperatureHigh
+        humidityHigh
+      }
+      airQuality {
+        psiTwentyFourHourly
+        hazardLevel
+        outdoorActivitySafe
+      }
+      uvIndex {
+        value
+        descriptor
+      }
+    }
+    dengueRiskLevel
+  }
+}
+
+# Variables:
+# { "area": "Bishan" }

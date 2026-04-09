@@ -1,0 +1,100 @@
+# Deep dive into a single area — pulls data from ALL 10 subgraphs
+query AreaDeepDive($name: String!) {
+  areaByName(name: $name) {
+    name
+    latitude
+    longitude
+    forecast
+
+    # Weather subgraph
+    region {
+      name
+      forecast {
+        forecast
+        temperatureLow
+        temperatureHigh
+      }
+    }
+    nearestStation {
+      name
+      temperature
+      humidity
+      rainfall
+      windSpeed
+    }
+
+    # Traffic subgraph
+    trafficCameras {
+      cameraId
+      imageUrl
+      timestamp
+    }
+    availableTaxis
+    mrtStations {
+      name
+      exitCount
+    }
+
+    # Parking subgraph
+    carparkSummary {
+      totalCarparks
+      totalLots
+      totalAvailable
+      occupancyPercent
+    }
+
+    # Dengue subgraph
+    dengueRiskLevel
+    activeDengueClusters {
+      locality
+      caseCount
+    }
+
+    # Food subgraph
+    hawkerCentres {
+      name
+      status
+      cookedFoodStalls
+    }
+
+    # Healthcare subgraph
+    clinicCount
+    clinics {
+      name
+      telephone
+      programmes
+    }
+
+    # Education subgraph
+    schoolCount
+    schools {
+      name
+      level
+      specialProgrammes
+    }
+
+    # Housing subgraph
+    resaleSummary {
+      medianPrice
+      averagePrice
+      transactionCount
+      averagePricePerSqm
+      mostCommonFlatType
+      priceRange {
+        min
+        max
+      }
+    }
+
+    # Demographics subgraph
+    population {
+      total
+      male
+      female
+      densityDescription
+    }
+  }
+}
+
+# Variables:
+# { "name": "Ang Mo Kio" }

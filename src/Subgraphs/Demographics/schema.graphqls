@@ -1,0 +1,33 @@
+schema {
+  query: Query
+}
+
+type Area {
+  population: Population
+  name: String!
+}
+
+type Population {
+  total: Int!
+  chinese: Int!
+  malay: Int!
+  indian: Int!
+  others: Int!
+  male: Int!
+  female: Int!
+  densityDescription: String!
+}
+
+type Query {
+  areaByName(name: String!): Area @lookup @internal
+  totalPopulation: Int!
+}
+
+directive @internal on OBJECT | FIELD_DEFINITION
+
+"""
+The @lookup directive is used within a source schema to specify output fields
+that can be used by the distributed GraphQL executor to resolve an entity by
+a stable key.
+"""
+directive @lookup on FIELD_DEFINITION

@@ -1,0 +1,51 @@
+{
+  "name": "Pure Frontend Container",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:20",
+  "workspaceFolder": "/workspace/src/App",
+  "forwardPorts": [
+    3000,
+    6006
+  ],
+  "mounts": [
+    "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+    "source=node_modules,target=/workspace/node_modules,type=volume"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "bash -c \"NONINTERACTIVE=1 curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh | bash && eval '$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)' && /home/linuxbrew/.linuxbrew/bin/brew install watchman && echo 'eval \\\"\\$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\\\"' >> ~/.bashrc && echo 'eval \\\"\\$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\\\"' >> ~/.bash_profile && echo 'eval \\\"\\$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\\\"' >> ~/.zshrc && echo 'eval \\\"\\$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\\\"' >> ~/.profile && curl -fsSL https://claude.ai/install.sh | bash && yarn install\"",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "dbaeumer.vscode-eslint",
+        "dotjoshjohnson.xml",
+        "esbenp.prettier-vscode",
+        "graphql.vscode-graphql",
+        "graphql.vscode-graphql-syntax",
+        "meta.relay",
+        "ms-playwright.playwright",
+        "openai.chatgpt",
+        "styled-components.vscode-styled-components",
+        "vitest.explorer"
+      ],
+      "settings": {
+        "claude.mcpServers": {
+          "playwright": {
+            "command": "npx",
+            "args": ["-y", "@playwright/mcp-server"]
+          },
+          "context7": {
+            "command": "npx",
+            "args": ["-y", "@upstash/context7-mcp@latest"]
+          }
+        }
+      }
+    }
+  },
+  "containerEnv": {
+    "CLAUDE_DANGEROUSLY_SKIP_PERMISSIONS": "true",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "CODEX_APPROVAL_MODE": "full-auto"
+  }
+}

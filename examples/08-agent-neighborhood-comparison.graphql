@@ -1,0 +1,52 @@
+# AI Agent query: "Compare two neighborhoods for relocation"
+# Shows composability — one request pulls housing, education, healthcare,
+# transport, and safety data across subgraphs for side-by-side comparison
+query CompareNeighborhoods($a: String!, $b: String!) {
+  a: areaByName(name: $a) {
+    ...NeighborhoodProfile
+  }
+  b: areaByName(name: $b) {
+    ...NeighborhoodProfile
+  }
+}
+
+fragment NeighborhoodProfile on Area {
+  name
+  forecast
+
+  resaleSummary {
+    medianPrice
+    averagePrice
+    averagePricePerSqm
+    mostCommonFlatType
+  }
+
+  schoolCount
+  schools {
+    name
+    level
+    specialProgrammes
+  }
+
+  clinicCount
+
+  mrtStations {
+    name
+  }
+  availableTaxis
+
+  carparkSummary {
+    totalAvailable
+    occupancyPercent
+  }
+
+  dengueRiskLevel
+
+  population {
+    total
+    densityDescription
+  }
+}
+
+# Variables:
+# { "a": "Bishan", "b": "Tampines" }

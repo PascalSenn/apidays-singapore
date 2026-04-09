@@ -1,0 +1,93 @@
+schema {
+  query: Query
+}
+
+type Area {
+  region: Region!
+  nearestStation: WeatherStation
+  name: String!
+  latitude: Float!
+  longitude: Float!
+  forecast: String
+}
+
+type DayForecast {
+  date: LocalDate!
+  forecast: String!
+  temperatureLow: Int!
+  temperatureHigh: Int!
+  humidityLow: Int!
+  humidityHigh: Int!
+  windSpeed: String!
+  windDirection: String!
+}
+
+type Query {
+  areaByName(name: String!): Area @lookup
+  areas: [Area!]!
+  regionByName(name: RegionName!): Region @lookup
+  regions: [Region!]!
+  fourDayForecast: [DayForecast!]!
+}
+
+type Region {
+  areas: [Area!]!
+  forecast: RegionForecast
+  name: RegionName!
+  latitude: Float!
+  longitude: Float!
+}
+
+type RegionForecast {
+  forecast: String!
+  temperatureLow: Int!
+  temperatureHigh: Int!
+  humidityLow: Int!
+  humidityHigh: Int!
+  windSpeed: String!
+  windDirection: String!
+}
+
+type WeatherStation {
+  id: String!
+  name: String!
+  latitude: Float!
+  longitude: Float!
+  temperature: Float
+  humidity: Float
+  rainfall: Float
+  windDirection: Int
+  windSpeed: Float
+}
+
+enum RegionName {
+  NORTH
+  SOUTH
+  EAST
+  WEST
+  CENTRAL
+}
+
+enum ScalarSerializationType {
+  STRING
+  BOOLEAN
+  INT
+  FLOAT
+  OBJECT
+  LIST
+}
+
+"""
+The @lookup directive is used within a source schema to specify output fields
+that can be used by the distributed GraphQL executor to resolve an entity by
+a stable key.
+"""
+directive @lookup on FIELD_DEFINITION
+
+directive @serializeAs("The primitive type a scalar is serialized to." type: [ScalarSerializationType!]! "The ECMA-262 regex pattern that the serialized scalar value conforms to." pattern: String) on SCALAR
+
+"The `@specifiedBy` directive is used within the type system definition language to provide a URL for specifying the behavior of custom scalar definitions."
+directive @specifiedBy("The specifiedBy URL points to a human-readable specification. This field will only read a result for scalar types." url: String!) on SCALAR
+
+"The `LocalDate` scalar type represents a date without time or time zone information."
+scalar LocalDate @serializeAs(type: STRING, pattern: "^\\d{4}-\\d{2}-\\d{2}$") @specifiedBy(url: "https://scalars.graphql.org/chillicream/local-date.html")

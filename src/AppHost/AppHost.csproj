@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Sdk Name="Aspire.AppHost.Sdk" Version="13.2.1" />
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsAspireHost>true</IsAspireHost>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Aspire.Hosting.AppHost" />
+        <PackageReference Include="HotChocolate.Fusion.Aspire" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Gateway\Gateway.csproj" />
+        <ProjectReference Include="..\Subgraphs\Weather\Weather.csproj" />
+        <ProjectReference Include="..\Subgraphs\AirQuality\AirQuality.csproj" />
+        <ProjectReference Include="..\Subgraphs\Traffic\Traffic.csproj" />
+        <ProjectReference Include="..\Subgraphs\Parking\Parking.csproj" />
+        <ProjectReference Include="..\Subgraphs\Dengue\Dengue.csproj" />
+        <ProjectReference Include="..\Subgraphs\Food\Food.csproj" />
+        <ProjectReference Include="..\Subgraphs\Healthcare\Healthcare.csproj" />
+        <ProjectReference Include="..\Subgraphs\Education\Education.csproj" />
+        <ProjectReference Include="..\Subgraphs\Housing\Housing.csproj" />
+        <ProjectReference Include="..\Subgraphs\Demographics\Demographics.csproj" />
+    </ItemGroup>
+</Project>

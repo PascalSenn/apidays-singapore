@@ -1,0 +1,14 @@
+{
+  "name": "weather-api",
+  "transports": {
+    "http": {
+      "clientName": "fusion",
+      "url": "{{API_URL}}"
+    }
+  },
+  "environments": {
+    "aspire": {
+      "API_URL": "http://weather-api/graphql"
+    }
+  }
+}

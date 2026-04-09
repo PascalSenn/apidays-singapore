@@ -1,0 +1,14 @@
+{
+  "name": "airquality-api",
+  "transports": {
+    "http": {
+      "clientName": "fusion",
+      "url": "{{API_URL}}"
+    }
+  },
+  "environments": {
+    "aspire": {
+      "API_URL": "http://airquality-api/graphql"
+    }
+  }
+}

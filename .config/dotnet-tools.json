@@ -1,0 +1,10 @@
+{
+    "version": 1,
+    "isRoot": true,
+    "tools": {
+        "chillicream.nitro.commandline": {
+            "version": "16.0.0-p.11.36",
+            "commands": ["nitro"]
+        }
+    }
+}

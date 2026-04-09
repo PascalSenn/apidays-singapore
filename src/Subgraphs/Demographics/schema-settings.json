@@ -1,0 +1,14 @@
+{
+  "name": "demographics-api",
+  "transports": {
+    "http": {
+      "clientName": "fusion",
+      "url": "{{API_URL}}"
+    }
+  },
+  "environments": {
+    "aspire": {
+      "API_URL": "http://demographics-api/graphql"
+    }
+  }
+}
