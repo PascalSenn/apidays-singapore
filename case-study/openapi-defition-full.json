@@ -1,0 +1,5542 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Singapore Data Gateway API",
+    "description": "Unified REST API gateway for 35 Singapore government agencies. 75 entity types across 18 categories covering environment, transport, healthcare, education, housing, economy, safety, amenities, and infrastructure.",
+    "version": "2.0.0",
+    "contact": {
+      "name": "data.gov.sg",
+      "url": "https://data.gov.sg"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5110"
+    }
+  ],
+  "tags": [
+    {
+      "name": "AirQuality",
+      "description": "2 endpoints. Agencies: NEA."
+    },
+    {
+      "name": "Amenities",
+      "description": "9 endpoints. Agencies: EMA, IMDA, MAS, MCCY, NLB, NParks, PA, SportSG."
+    },
+    {
+      "name": "Aviation",
+      "description": "2 endpoints. Agencies: CAAS."
+    },
+    {
+      "name": "Demographics",
+      "description": "3 endpoints. Agencies: MOM, SingStat."
+    },
+    {
+      "name": "Economy",
+      "description": "7 endpoints. Agencies: ACRA, HDB, LTA, STB, SingStat, URA."
+    },
+    {
+      "name": "Education",
+      "description": "3 endpoints. Agencies: ECDA, MOE."
+    },
+    {
+      "name": "Environment",
+      "description": "6 endpoints. Agencies: NEA, PUB."
+    },
+    {
+      "name": "Food",
+      "description": "3 endpoints. Agencies: ESG, SFA."
+    },
+    {
+      "name": "Healthcare",
+      "description": "4 endpoints. Agencies: HSA, MOH, NEA."
+    },
+    {
+      "name": "Housing",
+      "description": "4 endpoints. Agencies: HDB, URA."
+    },
+    {
+      "name": "Infrastructure",
+      "description": "3 endpoints. Agencies: EMA, IMDA, PUB."
+    },
+    {
+      "name": "Maritime",
+      "description": "1 endpoints. Agencies: MPA."
+    },
+    {
+      "name": "Parking",
+      "description": "3 endpoints. Agencies: HDB."
+    },
+    {
+      "name": "Planning",
+      "description": "3 endpoints. Agencies: BCA, URA."
+    },
+    {
+      "name": "PublicTransport",
+      "description": "9 endpoints. Agencies: LTA."
+    },
+    {
+      "name": "Safety",
+      "description": "4 endpoints. Agencies: SCDF, SPF."
+    },
+    {
+      "name": "Traffic",
+      "description": "5 endpoints. Agencies: LTA."
+    },
+    {
+      "name": "Weather",
+      "description": "4 endpoints. Agencies: NEA."
+    }
+  ],
+  "paths": {
+    "/api/weather/weather-forecast2-hours": {
+      "get": {
+        "tags": [
+          "Weather"
+        ],
+        "operationId": "GetWeatherForecast2Hours",
+        "summary": "2-hour weather forecast for a planning area",
+        "description": "2-hour weather forecast for a planning area. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WeatherForecast2Hour"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/weather/weather-forecast24-hours": {
+      "get": {
+        "tags": [
+          "Weather"
+        ],
+        "operationId": "GetWeatherForecast24Hours",
+        "summary": "24-hour weather forecast with regional breakdown",
+        "description": "24-hour weather forecast with regional breakdown. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WeatherForecast24Hour"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/weather/weather-forecast4-days": {
+      "get": {
+        "tags": [
+          "Weather"
+        ],
+        "operationId": "GetWeatherForecast4Days",
+        "summary": "4-day weather outlook",
+        "description": "4-day weather outlook. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WeatherForecast4Day"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/weather/weather-stations": {
+      "get": {
+        "tags": [
+          "Weather"
+        ],
+        "operationId": "GetWeatherStations",
+        "summary": "Weather monitoring station with sensor readings",
+        "description": "Weather monitoring station with sensor readings. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WeatherStation"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/air-quality/air-quality-readings": {
+      "get": {
+        "tags": [
+          "AirQuality"
+        ],
+        "operationId": "GetAirQualityReadings",
+        "summary": "Air quality with PSI, PM2.5, and derived hazard levels",
+        "description": "Air quality with PSI, PM2.5, and derived hazard levels. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AirQualityReading"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/air-quality/u-v-index-readings": {
+      "get": {
+        "tags": [
+          "AirQuality"
+        ],
+        "operationId": "GetUVIndexReadings",
+        "summary": "UV index reading with descriptor",
+        "description": "UV index reading with descriptor. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UVIndexReading"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/environment/water-levels": {
+      "get": {
+        "tags": [
+          "Environment"
+        ],
+        "operationId": "GetWaterLevels",
+        "summary": "Canal/reservoir water level from PUB",
+        "description": "Canal/reservoir water level from PUB. Source: Public Utilities Board. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WaterLevel"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/environment/recycling-statistics": {
+      "get": {
+        "tags": [
+          "Environment"
+        ],
+        "operationId": "GetRecyclingStatistics",
+        "summary": "Annual waste and recycling data",
+        "description": "Annual waste and recycling data. Source: National Environment Agency. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecyclingStatistic"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/environment/beach-water-qualitys": {
+      "get": {
+        "tags": [
+          "Environment"
+        ],
+        "operationId": "GetBeachWaterQualitys",
+        "summary": "Beach water quality report",
+        "description": "Beach water quality report. Source: National Environment Agency. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BeachWaterQuality"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/environment/noise-readings": {
+      "get": {
+        "tags": [
+          "Environment"
+        ],
+        "operationId": "GetNoiseReadings",
+        "summary": "Noise monitoring station reading",
+        "description": "Noise monitoring station reading. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoiseReading"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/environment/lightning-alerts": {
+      "get": {
+        "tags": [
+          "Environment"
+        ],
+        "operationId": "GetLightningAlerts",
+        "summary": "Lightning warning area",
+        "description": "Lightning warning area. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LightningAlert"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/environment/haze-readings": {
+      "get": {
+        "tags": [
+          "Environment"
+        ],
+        "operationId": "GetHazeReadings",
+        "summary": "Haze-specific readings during haze season",
+        "description": "Haze-specific readings during haze season. Source: National Environment Agency. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HazeReading"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/traffic/traffic-cameras": {
+      "get": {
+        "tags": [
+          "Traffic"
+        ],
+        "operationId": "GetTrafficCameras",
+        "summary": "Live traffic camera image",
+        "description": "Live traffic camera image. Source: Land Transport Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrafficCamera"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/traffic/taxi-availabilitys": {
+      "get": {
+        "tags": [
+          "Traffic"
+        ],
+        "operationId": "GetTaxiAvailabilitys",
+        "summary": "Real-time taxi GPS position",
+        "description": "Real-time taxi GPS position. Source: Land Transport Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxiAvailability"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/traffic/traffic-incidents": {
+      "get": {
+        "tags": [
+          "Traffic"
+        ],
+        "operationId": "GetTrafficIncidents",
+        "summary": "Reported traffic incident",
+        "description": "Reported traffic incident. Source: Land Transport Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrafficIncident"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/traffic/traffic-speed-bands": {
+      "get": {
+        "tags": [
+          "Traffic"
+        ],
+        "operationId": "GetTrafficSpeedBands",
+        "summary": "Real-time traffic speed on road segments",
+        "description": "Real-time traffic speed on road segments. Source: Land Transport Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrafficSpeedBand"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/traffic/e-r-p-rates": {
+      "get": {
+        "tags": [
+          "Traffic"
+        ],
+        "operationId": "GetERPRates",
+        "summary": "Electronic Road Pricing rate",
+        "description": "Electronic Road Pricing rate. Source: Land Transport Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ERPRate"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/bus-stops": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetBusStops",
+        "summary": "Bus stop location",
+        "description": "Bus stop location. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusStop"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/bus-services": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetBusServices",
+        "summary": "Bus service information",
+        "description": "Bus service information. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusService"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/bus-arrivals": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetBusArrivals",
+        "summary": "Real-time bus arrival prediction",
+        "description": "Real-time bus arrival prediction. Source: Land Transport Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusArrival"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/train-stations": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetTrainStations",
+        "summary": "MRT/LRT station",
+        "description": "MRT/LRT station. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainStation"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/train-lines": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetTrainLines",
+        "summary": "MRT/LRT line",
+        "description": "MRT/LRT line. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainLine"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/train-service-alerts": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetTrainServiceAlerts",
+        "summary": "MRT/LRT service disruption",
+        "description": "MRT/LRT service disruption. Source: Land Transport Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainServiceAlert"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/taxi-stands": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetTaxiStands",
+        "summary": "Taxi stand location",
+        "description": "Taxi stand location. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxiStand"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/e-v-chargers": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetEVChargers",
+        "summary": "Electric vehicle charging point",
+        "description": "Electric vehicle charging point. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EVCharger"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/public-transport/bicycle-parking-racks": {
+      "get": {
+        "tags": [
+          "PublicTransport"
+        ],
+        "operationId": "GetBicycleParkingRacks",
+        "summary": "Public bicycle parking",
+        "description": "Public bicycle parking. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BicycleParkingRack"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/parking/carparks": {
+      "get": {
+        "tags": [
+          "Parking"
+        ],
+        "operationId": "GetCarparks",
+        "summary": "HDB carpark with availability",
+        "description": "HDB carpark with availability. Source: Housing & Development Board. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Carpark"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/parking/carpark-rates": {
+      "get": {
+        "tags": [
+          "Parking"
+        ],
+        "operationId": "GetCarparkRates",
+        "summary": "Parking rate information",
+        "description": "Parking rate information. Source: Housing & Development Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CarparkRate"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/parking/season-parking-availabilitys": {
+      "get": {
+        "tags": [
+          "Parking"
+        ],
+        "operationId": "GetSeasonParkingAvailabilitys",
+        "summary": "Season parking availability",
+        "description": "Season parking availability. Source: Housing & Development Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeasonParkingAvailability"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/healthcare/clinics": {
+      "get": {
+        "tags": [
+          "Healthcare"
+        ],
+        "operationId": "GetClinics",
+        "summary": "CHAS GP clinic",
+        "description": "CHAS GP clinic. Source: Ministry of Health. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Clinic"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/healthcare/hospitals": {
+      "get": {
+        "tags": [
+          "Healthcare"
+        ],
+        "operationId": "GetHospitals",
+        "summary": "Hospital",
+        "description": "Hospital. Source: Ministry of Health. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hospital"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/healthcare/pharmacys": {
+      "get": {
+        "tags": [
+          "Healthcare"
+        ],
+        "operationId": "GetPharmacys",
+        "summary": "Licensed pharmacy",
+        "description": "Licensed pharmacy. Source: Health Sciences Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pharmacy"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/healthcare/dengue-case-clusters": {
+      "get": {
+        "tags": [
+          "Healthcare"
+        ],
+        "operationId": "GetDengueCaseClusters",
+        "summary": "Active dengue case cluster",
+        "description": "Active dengue case cluster. Source: National Environment Agency. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DengueCaseCluster"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/safety/a-e-d-locations": {
+      "get": {
+        "tags": [
+          "Safety"
+        ],
+        "operationId": "GetAEDLocations",
+        "summary": "Automated External Defibrillator",
+        "description": "Automated External Defibrillator. Source: Singapore Civil Defence Force. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AEDLocation"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/safety/police-stations": {
+      "get": {
+        "tags": [
+          "Safety"
+        ],
+        "operationId": "GetPoliceStations",
+        "summary": "Police station / NPC",
+        "description": "Police station / NPC. Source: Singapore Police Force. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PoliceStation"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/safety/fire-stations": {
+      "get": {
+        "tags": [
+          "Safety"
+        ],
+        "operationId": "GetFireStations",
+        "summary": "SCDF fire station",
+        "description": "SCDF fire station. Source: Singapore Civil Defence Force. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FireStation"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/safety/crime-statistics": {
+      "get": {
+        "tags": [
+          "Safety"
+        ],
+        "operationId": "GetCrimeStatistics",
+        "summary": "Annual crime statistics by area",
+        "description": "Annual crime statistics by area. Source: Singapore Police Force. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CrimeStatistic"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/education/schools": {
+      "get": {
+        "tags": [
+          "Education"
+        ],
+        "operationId": "GetSchools",
+        "summary": "Primary/Secondary/JC school",
+        "description": "Primary/Secondary/JC school. Source: Ministry of Education. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/School"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/education/preschools": {
+      "get": {
+        "tags": [
+          "Education"
+        ],
+        "operationId": "GetPreschools",
+        "summary": "Preschool / childcare centre",
+        "description": "Preschool / childcare centre. Source: Early Childhood Development Agency. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Preschool"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/education/universitys": {
+      "get": {
+        "tags": [
+          "Education"
+        ],
+        "operationId": "GetUniversitys",
+        "summary": "University / Polytechnic / ITE",
+        "description": "University / Polytechnic / ITE. Source: Ministry of Education. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/University"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/housing/resale-transactions": {
+      "get": {
+        "tags": [
+          "Housing"
+        ],
+        "operationId": "GetResaleTransactions",
+        "summary": "HDB resale flat transaction",
+        "description": "HDB resale flat transaction. Source: Housing & Development Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResaleTransaction"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/housing/h-d-b-blocks": {
+      "get": {
+        "tags": [
+          "Housing"
+        ],
+        "operationId": "GetHDBBlocks",
+        "summary": "HDB residential block",
+        "description": "HDB residential block. Source: Housing & Development Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HDBBlock"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/housing/private-residential-transactions": {
+      "get": {
+        "tags": [
+          "Housing"
+        ],
+        "operationId": "GetPrivateResidentialTransactions",
+        "summary": "Private property transaction",
+        "description": "Private property transaction. Source: Urban Redevelopment Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrivateResidentialTransaction"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/housing/rental-rates": {
+      "get": {
+        "tags": [
+          "Housing"
+        ],
+        "operationId": "GetRentalRates",
+        "summary": "Median rental by area and type",
+        "description": "Median rental by area and type. Source: Urban Redevelopment Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RentalRate"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/demographics/populations": {
+      "get": {
+        "tags": [
+          "Demographics"
+        ],
+        "operationId": "GetPopulations",
+        "summary": "Population by planning area",
+        "description": "Population by planning area. Source: Department of Statistics. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Population"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/demographics/household-incomes": {
+      "get": {
+        "tags": [
+          "Demographics"
+        ],
+        "operationId": "GetHouseholdIncomes",
+        "summary": "Household income distribution",
+        "description": "Household income distribution. Source: Department of Statistics. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HouseholdIncome"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/demographics/labour-forces": {
+      "get": {
+        "tags": [
+          "Demographics"
+        ],
+        "operationId": "GetLabourForces",
+        "summary": "Labour force statistics",
+        "description": "Labour force statistics. Source: Ministry of Manpower. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabourForce"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/economy/c-o-e-results": {
+      "get": {
+        "tags": [
+          "Economy"
+        ],
+        "operationId": "GetCOEResults",
+        "summary": "Monthly COE bidding result",
+        "description": "Monthly COE bidding result. Source: Land Transport Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/COEResult"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/economy/h-d-b-resale-indexs": {
+      "get": {
+        "tags": [
+          "Economy"
+        ],
+        "operationId": "GetHDBResaleIndexs",
+        "summary": "HDB Resale Price Index",
+        "description": "HDB Resale Price Index. Source: Housing & Development Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HDBResaleIndex"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/economy/property-price-indexs": {
+      "get": {
+        "tags": [
+          "Economy"
+        ],
+        "operationId": "GetPropertyPriceIndexs",
+        "summary": "Private property price index",
+        "description": "Private property price index. Source: Urban Redevelopment Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropertyPriceIndex"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/economy/consumer-price-indexs": {
+      "get": {
+        "tags": [
+          "Economy"
+        ],
+        "operationId": "GetConsumerPriceIndexs",
+        "summary": "CPI by category",
+        "description": "CPI by category. Source: Department of Statistics. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConsumerPriceIndex"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/economy/g-d-p-growths": {
+      "get": {
+        "tags": [
+          "Economy"
+        ],
+        "operationId": "GetGDPGrowths",
+        "summary": "GDP growth rate",
+        "description": "GDP growth rate. Source: Department of Statistics. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GDPGrowth"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/economy/tourism-arrivals": {
+      "get": {
+        "tags": [
+          "Economy"
+        ],
+        "operationId": "GetTourismArrivals",
+        "summary": "Monthly tourism arrivals",
+        "description": "Monthly tourism arrivals. Source: Singapore Tourism Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TourismArrival"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/economy/registered-businesss": {
+      "get": {
+        "tags": [
+          "Economy"
+        ],
+        "operationId": "GetRegisteredBusinesss",
+        "summary": "ACRA registered entity",
+        "description": "ACRA registered entity. Source: Accounting & Corporate Regulatory Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegisteredBusiness"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/food/hawker-centres": {
+      "get": {
+        "tags": [
+          "Food"
+        ],
+        "operationId": "GetHawkerCentres",
+        "summary": "Hawker centre / food centre",
+        "description": "Hawker centre / food centre. Source: Singapore Food Agency. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HawkerCentre"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/food/restaurants": {
+      "get": {
+        "tags": [
+          "Food"
+        ],
+        "operationId": "GetRestaurants",
+        "summary": "Licensed food establishment",
+        "description": "Licensed food establishment. Source: Singapore Food Agency. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Restaurant"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/food/supermarkets": {
+      "get": {
+        "tags": [
+          "Food"
+        ],
+        "operationId": "GetSupermarkets",
+        "summary": "Licensed supermarket",
+        "description": "Licensed supermarket. Source: Enterprise Singapore. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Supermarket"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/parks": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetParks",
+        "summary": "Public park or nature reserve",
+        "description": "Public park or nature reserve. Source: National Parks Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Park"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/librarys": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetLibrarys",
+        "summary": "NLB public library",
+        "description": "NLB public library. Source: National Library Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Library"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/community-clubs": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetCommunityClubs",
+        "summary": "PA community club/centre",
+        "description": "PA community club/centre. Source: People's Association. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommunityClub"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/sports-facilitys": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetSportsFacilitys",
+        "summary": "Public sports facility",
+        "description": "Public sports facility. Source: Sport Singapore. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SportsFacility"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/museums": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetMuseums",
+        "summary": "Museum / gallery",
+        "description": "Museum / gallery. Source: Ministry of Culture, Community & Youth. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Museum"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/place-of-worships": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetPlaceOfWorships",
+        "summary": "Religious institution",
+        "description": "Religious institution. Source: Ministry of Culture, Community & Youth. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceOfWorship"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/post-offices": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetPostOffices",
+        "summary": "SingPost post office / SAM",
+        "description": "SingPost post office / SAM. Source: Infocomm Media Development Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PostOffice"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/a-t-ms": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetATMs",
+        "summary": "Bank ATM location",
+        "description": "Bank ATM location. Source: Monetary Authority of Singapore. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ATM"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/amenities/petrol-stations": {
+      "get": {
+        "tags": [
+          "Amenities"
+        ],
+        "operationId": "GetPetrolStations",
+        "summary": "Petrol/gas station",
+        "description": "Petrol/gas station. Source: Energy Market Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PetrolStation"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/planning/planning-areas": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "GetPlanningAreas",
+        "summary": "URA planning area boundary",
+        "description": "URA planning area boundary. Source: Urban Redevelopment Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlanningArea"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/planning/land-parcels": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "GetLandParcels",
+        "summary": "Government land sale site",
+        "description": "Government land sale site. Source: Urban Redevelopment Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LandParcel"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/planning/construction-projects": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "GetConstructionProjects",
+        "summary": "BCA major construction project",
+        "description": "BCA major construction project. Source: Building and Construction Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConstructionProject"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/infrastructure/wi-fi-hotspots": {
+      "get": {
+        "tags": [
+          "Infrastructure"
+        ],
+        "operationId": "GetWiFiHotspots",
+        "summary": "Wireless@SG public WiFi",
+        "description": "Wireless@SG public WiFi. Source: Infocomm Media Development Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WiFiHotspot"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/infrastructure/electricity-consumptions": {
+      "get": {
+        "tags": [
+          "Infrastructure"
+        ],
+        "operationId": "GetElectricityConsumptions",
+        "summary": "Monthly electricity consumption",
+        "description": "Monthly electricity consumption. Source: Energy Market Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ElectricityConsumption"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/infrastructure/water-consumptions": {
+      "get": {
+        "tags": [
+          "Infrastructure"
+        ],
+        "operationId": "GetWaterConsumptions",
+        "summary": "Monthly water consumption",
+        "description": "Monthly water consumption. Source: Public Utilities Board. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WaterConsumption"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/maritime/vessel-arrivals": {
+      "get": {
+        "tags": [
+          "Maritime"
+        ],
+        "operationId": "GetVesselArrivals",
+        "summary": "Vessel arrival at Singapore port",
+        "description": "Vessel arrival at Singapore port. Source: Maritime and Port Authority. Static/periodic dataset.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VesselArrival"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/aviation/flight-arrivals": {
+      "get": {
+        "tags": [
+          "Aviation"
+        ],
+        "operationId": "GetFlightArrivals",
+        "summary": "Flight arrival at Changi Airport",
+        "description": "Flight arrival at Changi Airport. Source: Civil Aviation Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlightArrival"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    },
+    "/api/aviation/flight-departures": {
+      "get": {
+        "tags": [
+          "Aviation"
+        ],
+        "operationId": "GetFlightDepartures",
+        "summary": "Flight departure from Changi Airport",
+        "description": "Flight departure from Changi Airport. Source: Civil Aviation Authority. Updated in real-time.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlightDeparture"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Upstream API error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "WeatherForecast2Hour": {
+        "type": "object",
+        "description": "2-hour weather forecast for a planning area. From NEA. Real-time.",
+        "properties": {
+          "area": {
+            "type": "string",
+            "description": "Planning area name"
+          },
+          "forecast": {
+            "type": "string",
+            "description": "Weather condition: Fair, Showers, Thundery Showers, etc."
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Forecast validity start"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Forecast validity end"
+          }
+        }
+      },
+      "WeatherForecast24Hour": {
+        "type": "object",
+        "description": "24-hour weather forecast with regional breakdown. From NEA. Real-time.",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Forecast date"
+          },
+          "generalForecast": {
+            "type": "string",
+            "description": "Overall weather outlook"
+          },
+          "temperatureLow": {
+            "type": "integer",
+            "description": "Minimum temperature \u00b0C"
+          },
+          "temperatureHigh": {
+            "type": "integer",
+            "description": "Maximum temperature \u00b0C"
+          },
+          "humidityLow": {
+            "type": "integer",
+            "description": "Minimum relative humidity %"
+          },
+          "humidityHigh": {
+            "type": "integer",
+            "description": "Maximum relative humidity %"
+          },
+          "windDirection": {
+            "type": "string",
+            "description": "Prevailing wind direction"
+          },
+          "windSpeed": {
+            "type": "string",
+            "description": "Wind speed range description"
+          },
+          "regionNorth": {
+            "type": "string",
+            "description": "North region forecast"
+          },
+          "regionSouth": {
+            "type": "string",
+            "description": "South region forecast"
+          },
+          "regionEast": {
+            "type": "string",
+            "description": "East region forecast"
+          },
+          "regionWest": {
+            "type": "string",
+            "description": "West region forecast"
+          },
+          "regionCentral": {
+            "type": "string",
+            "description": "Central region forecast"
+          }
+        }
+      },
+      "WeatherForecast4Day": {
+        "type": "object",
+        "description": "4-day weather outlook. From NEA. Real-time.",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Forecast date"
+          },
+          "forecast": {
+            "type": "string",
+            "description": "Weather outlook"
+          },
+          "temperatureLow": {
+            "type": "integer",
+            "description": "Min temperature \u00b0C"
+          },
+          "temperatureHigh": {
+            "type": "integer",
+            "description": "Max temperature \u00b0C"
+          },
+          "humidityLow": {
+            "type": "integer",
+            "description": "Min humidity %"
+          },
+          "humidityHigh": {
+            "type": "integer",
+            "description": "Max humidity %"
+          },
+          "windDirection": {
+            "type": "string",
+            "description": "Wind direction"
+          },
+          "windSpeed": {
+            "type": "string",
+            "description": "Wind speed range"
+          }
+        }
+      },
+      "WeatherStation": {
+        "type": "object",
+        "description": "Weather monitoring station with sensor readings. From NEA. Real-time.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "NEA station identifier"
+          },
+          "name": {
+            "type": "string",
+            "description": "Station name, e.g. 'Changi'"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude in WGS84"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude in WGS84"
+          },
+          "rainfall": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Rainfall in mm (5-min interval)"
+          },
+          "temperature": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Air temperature in \u00b0C"
+          },
+          "humidity": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Relative humidity %"
+          },
+          "windDirection": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Wind direction in degrees"
+          },
+          "windSpeed": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Wind speed in km/h"
+          }
+        }
+      },
+      "AirQualityReading": {
+        "type": "object",
+        "description": "Air quality with PSI, PM2.5, and derived hazard levels. From NEA. Real-time.",
+        "properties": {
+          "regionName": {
+            "type": "string",
+            "description": "Region: north, south, east, west, central"
+          },
+          "psiTwentyFourHourly": {
+            "type": "integer",
+            "description": "24-hour PSI reading"
+          },
+          "pm25OneHourly": {
+            "type": "integer",
+            "description": "1-hour PM2.5 in \u00b5g/m\u00b3"
+          },
+          "pm10SubIndex": {
+            "type": "integer",
+            "description": "PM10 sub-index"
+          },
+          "o3SubIndex": {
+            "type": "integer",
+            "description": "Ozone sub-index"
+          },
+          "coSubIndex": {
+            "type": "integer",
+            "description": "Carbon monoxide sub-index"
+          },
+          "so2SubIndex": {
+            "type": "integer",
+            "description": "Sulphur dioxide sub-index"
+          },
+          "no2OneHourMax": {
+            "type": "integer",
+            "description": "Nitrogen dioxide 1-hour max"
+          },
+          "pm25SubIndex": {
+            "type": "integer",
+            "description": "PM2.5 sub-index"
+          },
+          "uvIndex": {
+            "type": "integer",
+            "description": "UV index value (0-15+)"
+          },
+          "hazardLevel": {
+            "type": "string",
+            "description": "Derived: GOOD/MODERATE/UNHEALTHY/VERY_UNHEALTHY/HAZARDOUS"
+          },
+          "outdoorActivitySafe": {
+            "type": "boolean",
+            "description": "Derived: PSI < 100 AND UV < 8"
+          },
+          "dominantPollutant": {
+            "type": "string",
+            "description": "Derived: highest sub-index pollutant"
+          }
+        }
+      },
+      "UVIndexReading": {
+        "type": "object",
+        "description": "UV index reading with descriptor. From NEA. Real-time.",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "description": "UV index value (0-15+)"
+          },
+          "descriptor": {
+            "type": "string",
+            "description": "Category: Low, Moderate, High, Very High, Extreme"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Reading time"
+          }
+        }
+      },
+      "WaterLevel": {
+        "type": "object",
+        "description": "Canal/reservoir water level from PUB. From PUB. Real-time.",
+        "properties": {
+          "stationId": {
+            "type": "string",
+            "description": "PUB station identifier"
+          },
+          "name": {
+            "type": "string",
+            "description": "Station/canal name"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude in WGS84"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude in WGS84"
+          },
+          "level": {
+            "type": "number",
+            "format": "double",
+            "description": "Current water level in metres"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measurement"
+          },
+          "floodRisk": {
+            "type": "boolean",
+            "description": "Whether flood risk is elevated"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Reading time"
+          }
+        }
+      },
+      "RecyclingStatistic": {
+        "type": "object",
+        "description": "Annual waste and recycling data. From NEA.",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Year"
+          },
+          "wasteType": {
+            "type": "string",
+            "description": "Waste type: Paper, Plastic, Glass, Metal, Food, E-waste, Textile, etc."
+          },
+          "generatedTonnes": {
+            "type": "number",
+            "format": "double",
+            "description": "Total waste generated (tonnes)"
+          },
+          "recycledTonnes": {
+            "type": "number",
+            "format": "double",
+            "description": "Tonnes recycled"
+          },
+          "disposedTonnes": {
+            "type": "number",
+            "format": "double",
+            "description": "Tonnes disposed (incineration/landfill)"
+          },
+          "recyclingRate": {
+            "type": "number",
+            "format": "double",
+            "description": "Recycling rate as percentage"
+          }
+        }
+      },
+      "BeachWaterQuality": {
+        "type": "object",
+        "description": "Beach water quality report. From NEA.",
+        "properties": {
+          "beach": {
+            "type": "string",
+            "description": "Beach name, e.g. 'East Coast Park'"
+          },
+          "grade": {
+            "type": "string",
+            "description": "Quality grade: Good, Fair, Poor"
+          },
+          "enterococcusCount": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Enterococcus bacteria per 100ml"
+          },
+          "sampleDate": {
+            "type": "string",
+            "description": "Date of sampling"
+          }
+        }
+      },
+      "NoiseReading": {
+        "type": "object",
+        "description": "Noise monitoring station reading. From NEA. Real-time.",
+        "properties": {
+          "stationId": {
+            "type": "string",
+            "description": "Station identifier"
+          },
+          "name": {
+            "type": "string",
+            "description": "Location description"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude in WGS84"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude in WGS84"
+          },
+          "reading": {
+            "type": "number",
+            "format": "double",
+            "description": "Noise level in dB(A)"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Reading time"
+          }
+        }
+      },
+      "LightningAlert": {
+        "type": "object",
+        "description": "Lightning warning area. From NEA. Real-time.",
+        "properties": {
+          "area": {
+            "type": "string",
+            "description": "Area name"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Center latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Center longitude"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Alert start"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Alert end"
+          }
+        }
+      },
+      "HazeReading": {
+        "type": "object",
+        "description": "Haze-specific readings during haze season. From NEA. Real-time.",
+        "properties": {
+          "regionName": {
+            "type": "string",
+            "description": "Region"
+          },
+          "psi3Hour": {
+            "type": "integer",
+            "description": "3-hour PSI (used during haze)"
+          },
+          "psi24Hour": {
+            "type": "integer",
+            "description": "24-hour PSI"
+          },
+          "pm25OneHour": {
+            "type": "integer",
+            "description": "1-hour PM2.5"
+          },
+          "pm10OneHour": {
+            "type": "integer",
+            "description": "1-hour PM10"
+          },
+          "windDirection": {
+            "type": "string",
+            "description": "Prevailing wind direction"
+          },
+          "windSpeed": {
+            "type": "number",
+            "format": "double",
+            "description": "Wind speed km/h"
+          },
+          "hazeOrigin": {
+            "type": "string",
+            "nullable": true,
+            "description": "Estimated haze source direction"
+          }
+        }
+      },
+      "TrafficCamera": {
+        "type": "object",
+        "description": "Live traffic camera image. From LTA. Real-time.",
+        "properties": {
+          "cameraId": {
+            "type": "string",
+            "description": "Unique camera identifier"
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "URL to latest camera JPEG"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Camera latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Camera longitude"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Image capture time"
+          }
+        }
+      },
+      "TaxiAvailability": {
+        "type": "object",
+        "description": "Real-time taxi GPS position. From LTA. Real-time.",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Taxi latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Taxi longitude"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Position update time"
+          }
+        }
+      },
+      "TrafficIncident": {
+        "type": "object",
+        "description": "Reported traffic incident. From LTA. Real-time.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Incident type: Accident, Roadwork, Vehicle Breakdown, etc."
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "message": {
+            "type": "string",
+            "description": "Incident description"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Report time"
+          }
+        }
+      },
+      "TrafficSpeedBand": {
+        "type": "object",
+        "description": "Real-time traffic speed on road segments. From LTA. Real-time.",
+        "properties": {
+          "roadName": {
+            "type": "string",
+            "description": "Road name"
+          },
+          "roadCategory": {
+            "type": "string",
+            "description": "Expressway, Arterial, etc."
+          },
+          "speedBand": {
+            "type": "integer",
+            "description": "Speed band 1-8 (1=free flow, 8=congested)"
+          },
+          "minimumSpeed": {
+            "type": "integer",
+            "description": "Min speed km/h in this segment"
+          },
+          "maximumSpeed": {
+            "type": "integer",
+            "description": "Max speed km/h in this segment"
+          },
+          "startLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Segment start latitude"
+          },
+          "startLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Segment start longitude"
+          },
+          "endLatitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Segment end latitude"
+          },
+          "endLongitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Segment end longitude"
+          }
+        }
+      },
+      "ERPRate": {
+        "type": "object",
+        "description": "Electronic Road Pricing rate. From LTA. Real-time.",
+        "properties": {
+          "gantryId": {
+            "type": "string",
+            "description": "Gantry identifier"
+          },
+          "gantryName": {
+            "type": "string",
+            "description": "Gantry location name"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "zoneId": {
+            "type": "string",
+            "description": "Pricing zone"
+          },
+          "vehicleType": {
+            "type": "string",
+            "description": "Car, Motorcycle, Heavy Vehicle, Taxi"
+          },
+          "dayType": {
+            "type": "string",
+            "description": "Weekday, Saturday"
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Rate start time HH:MM"
+          },
+          "endTime": {
+            "type": "string",
+            "description": "Rate end time HH:MM"
+          },
+          "chargeAmount": {
+            "type": "number",
+            "format": "double",
+            "description": "Charge in SGD"
+          }
+        }
+      },
+      "BusStop": {
+        "type": "object",
+        "description": "Bus stop location. From LTA.",
+        "properties": {
+          "busStopCode": {
+            "type": "string",
+            "description": "5-digit bus stop code"
+          },
+          "name": {
+            "type": "string",
+            "description": "Bus stop description"
+          },
+          "roadName": {
+            "type": "string",
+            "description": "Road name"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Bus service numbers"
+          }
+        }
+      },
+      "BusService": {
+        "type": "object",
+        "description": "Bus service information. From LTA.",
+        "properties": {
+          "serviceNo": {
+            "type": "string",
+            "description": "Service number, e.g. '12', '961M'"
+          },
+          "operator": {
+            "type": "string",
+            "description": "SBS Transit, SMRT Buses, Tower Transit, Go-Ahead"
+          },
+          "direction": {
+            "type": "integer",
+            "description": "1 or 2 (loop services)"
+          },
+          "category": {
+            "type": "string",
+            "description": "TRUNK, FEEDER, INDUSTRIAL, TOWNLINK, EXPRESS, NITEOWL"
+          },
+          "originCode": {
+            "type": "string",
+            "description": "Starting bus stop code"
+          },
+          "destinationCode": {
+            "type": "string",
+            "description": "Ending bus stop code"
+          },
+          "loopDescription": {
+            "type": "string",
+            "nullable": true,
+            "description": "Loop bus stop for loop services"
+          }
+        }
+      },
+      "BusArrival": {
+        "type": "object",
+        "description": "Real-time bus arrival prediction. From LTA. Real-time.",
+        "properties": {
+          "busStopCode": {
+            "type": "string",
+            "description": "Bus stop code"
+          },
+          "serviceNo": {
+            "type": "string",
+            "description": "Bus service number"
+          },
+          "nextBusMinutes": {
+            "type": "integer",
+            "description": "Minutes until next bus"
+          },
+          "nextBusLoad": {
+            "type": "string",
+            "description": "Load: Seats Available, Standing Available, Limited Standing"
+          },
+          "nextBusType": {
+            "type": "string",
+            "description": "Single Deck, Double Deck, Bendy"
+          },
+          "subsequentMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Minutes until bus after next"
+          },
+          "subsequentLoad": {
+            "type": "string",
+            "nullable": true,
+            "description": "Load of subsequent bus"
+          }
+        }
+      },
+      "TrainStation": {
+        "type": "object",
+        "description": "MRT/LRT station. From LTA.",
+        "properties": {
+          "stationCode": {
+            "type": "string",
+            "description": "Station code, e.g. 'EW5', 'NS14', 'DT1'"
+          },
+          "stationName": {
+            "type": "string",
+            "description": "Station name"
+          },
+          "line": {
+            "type": "string",
+            "description": "Line: NSL, EWL, NEL, CCL, DTL, TEL, JRL, CRL, BPL, SLRT, PLRT"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "exitCount": {
+            "type": "integer",
+            "description": "Number of exits"
+          }
+        }
+      },
+      "TrainLine": {
+        "type": "object",
+        "description": "MRT/LRT line. From LTA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Line name, e.g. 'North South Line'"
+          },
+          "code": {
+            "type": "string",
+            "description": "Line code: NSL, EWL, NEL, CCL, DTL, TEL, JRL, CRL"
+          },
+          "color": {
+            "type": "string",
+            "description": "Line color hex code"
+          },
+          "stationCount": {
+            "type": "integer",
+            "description": "Number of stations"
+          },
+          "lengthKm": {
+            "type": "number",
+            "format": "double",
+            "description": "Line length in km"
+          },
+          "operatingHoursWeekday": {
+            "type": "string",
+            "description": "Weekday hours, e.g. '5:30am-12:00am'"
+          },
+          "operatingHoursWeekend": {
+            "type": "string",
+            "description": "Weekend/PH hours"
+          }
+        }
+      },
+      "TrainServiceAlert": {
+        "type": "object",
+        "description": "MRT/LRT service disruption. From LTA. Real-time.",
+        "properties": {
+          "line": {
+            "type": "string",
+            "description": "Affected line code"
+          },
+          "direction": {
+            "type": "string",
+            "description": "Direction of disruption"
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Affected station codes"
+          },
+          "status": {
+            "type": "string",
+            "description": "Normal, Delayed, Disrupted"
+          },
+          "message": {
+            "type": "string",
+            "description": "Service advisory message"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Alert time"
+          }
+        }
+      },
+      "TaxiStand": {
+        "type": "object",
+        "description": "Taxi stand location. From LTA.",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "name": {
+            "type": "string",
+            "description": "Stand name/location"
+          },
+          "type": {
+            "type": "string",
+            "description": "Roadside Stand, Taxi Stand at Building"
+          },
+          "bays": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of bays"
+          }
+        }
+      },
+      "EVCharger": {
+        "type": "object",
+        "description": "Electric vehicle charging point. From LTA.",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "provider": {
+            "type": "string",
+            "description": "Charging provider name"
+          },
+          "connectorType": {
+            "type": "string",
+            "description": "Type 2, CCS2, CHAdeMO"
+          },
+          "powerKw": {
+            "type": "number",
+            "format": "double",
+            "description": "Charging power in kW"
+          },
+          "totalChargers": {
+            "type": "integer",
+            "description": "Number of charging points"
+          },
+          "available": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Currently available chargers"
+          }
+        }
+      },
+      "BicycleParkingRack": {
+        "type": "object",
+        "description": "Public bicycle parking. From LTA.",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "rackType": {
+            "type": "string",
+            "description": "Sheltered, Unsheltered"
+          },
+          "rackCount": {
+            "type": "integer",
+            "description": "Number of racks"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Location description"
+          }
+        }
+      },
+      "Carpark": {
+        "type": "object",
+        "description": "HDB carpark with availability. From HDB. Real-time.",
+        "properties": {
+          "carparkNumber": {
+            "type": "string",
+            "description": "HDB carpark identifier"
+          },
+          "address": {
+            "type": "string",
+            "description": "Carpark address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "carparkType": {
+            "type": "string",
+            "description": "MULTI-STOREY, SURFACE, BASEMENT, MECHANISED, etc."
+          },
+          "typeOfParkingSystem": {
+            "type": "string",
+            "description": "ELECTRONIC, COUPON"
+          },
+          "shortTermParking": {
+            "type": "string",
+            "description": "Short term parking hours"
+          },
+          "nightParking": {
+            "type": "string",
+            "description": "Night parking availability"
+          },
+          "freeParking": {
+            "type": "string",
+            "description": "Free parking hours"
+          },
+          "totalLots": {
+            "type": "integer",
+            "description": "Total lot capacity"
+          },
+          "availableLots": {
+            "type": "integer",
+            "description": "Currently available lots"
+          },
+          "lotType": {
+            "type": "string",
+            "description": "C (car), H (heavy vehicle), Y (motorcycle)"
+          },
+          "occupancyPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Derived: occupancy percentage"
+          }
+        }
+      },
+      "CarparkRate": {
+        "type": "object",
+        "description": "Parking rate information. From HDB.",
+        "properties": {
+          "carparkNumber": {
+            "type": "string",
+            "description": "Carpark identifier"
+          },
+          "weekdayRate": {
+            "type": "string",
+            "description": "Weekday rate description"
+          },
+          "weekdayMin": {
+            "type": "string",
+            "description": "Minimum weekday duration"
+          },
+          "saturdayRate": {
+            "type": "string",
+            "description": "Saturday rate"
+          },
+          "sundayRate": {
+            "type": "string",
+            "description": "Sunday/PH rate"
+          }
+        }
+      },
+      "SeasonParkingAvailability": {
+        "type": "object",
+        "description": "Season parking availability. From HDB.",
+        "properties": {
+          "carparkNumber": {
+            "type": "string",
+            "description": "Carpark identifier"
+          },
+          "monthlyRate": {
+            "type": "number",
+            "format": "double",
+            "description": "Monthly rate in SGD"
+          },
+          "availableLots": {
+            "type": "integer",
+            "description": "Season parking lots available"
+          },
+          "vehicleType": {
+            "type": "string",
+            "description": "Car, Motorcycle"
+          }
+        }
+      },
+      "Clinic": {
+        "type": "object",
+        "description": "CHAS GP clinic. From MOH.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Clinic name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "postalCode": {
+            "type": "string",
+            "description": "Postal code"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "telephone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contact number"
+          },
+          "licenceType": {
+            "type": "string",
+            "description": "Licence type"
+          },
+          "programmes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "CHAS programme codes: CHAS_BLUE, CHAS_ORANGE, FLU_SUBS, etc."
+          },
+          "operatingHours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Operating hours"
+          }
+        }
+      },
+      "Hospital": {
+        "type": "object",
+        "description": "Hospital. From MOH.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Hospital name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "telephone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contact number"
+          },
+          "type": {
+            "type": "string",
+            "description": "Public, Private, Community"
+          },
+          "beds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of beds"
+          },
+          "emergencyDept": {
+            "type": "boolean",
+            "description": "Has emergency department"
+          }
+        }
+      },
+      "Pharmacy": {
+        "type": "object",
+        "description": "Licensed pharmacy. From HSA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Pharmacy name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "licenceNumber": {
+            "type": "string",
+            "description": "HSA licence number"
+          },
+          "operatingHours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Operating hours"
+          }
+        }
+      },
+      "DengueCaseCluster": {
+        "type": "object",
+        "description": "Active dengue case cluster. From NEA.",
+        "properties": {
+          "locality": {
+            "type": "string",
+            "description": "Cluster locality description"
+          },
+          "caseCount": {
+            "type": "integer",
+            "description": "Number of cases"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Cluster center latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Cluster center longitude"
+          },
+          "breedingSitesHomes": {
+            "type": "integer",
+            "description": "Breeding sites found at homes"
+          },
+          "breedingSitesPublicPlaces": {
+            "type": "integer",
+            "description": "Breeding sites at public places"
+          },
+          "breedingSitesConstruction": {
+            "type": "integer",
+            "description": "Breeding sites at construction sites"
+          }
+        }
+      },
+      "AEDLocation": {
+        "type": "object",
+        "description": "Automated External Defibrillator. From SCDF.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Building/location name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "floor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Floor/unit number"
+          },
+          "accessible24Hours": {
+            "type": "boolean",
+            "description": "Available 24/7"
+          }
+        }
+      },
+      "PoliceStation": {
+        "type": "object",
+        "description": "Police station / NPC. From SPF.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Station name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "telephone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contact number"
+          },
+          "type": {
+            "type": "string",
+            "description": "NPC, NPP, Division HQ"
+          }
+        }
+      },
+      "FireStation": {
+        "type": "object",
+        "description": "SCDF fire station. From SCDF.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Station name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "division": {
+            "type": "string",
+            "description": "SCDF division"
+          }
+        }
+      },
+      "CrimeStatistic": {
+        "type": "object",
+        "description": "Annual crime statistics by area. From SPF.",
+        "properties": {
+          "planningArea": {
+            "type": "string",
+            "description": "Planning area name"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Year"
+          },
+          "category": {
+            "type": "string",
+            "description": "Crime category"
+          },
+          "totalCases": {
+            "type": "integer",
+            "description": "Total reported cases"
+          },
+          "casesPer100k": {
+            "type": "number",
+            "format": "double",
+            "description": "Cases per 100,000 residents"
+          }
+        }
+      },
+      "School": {
+        "type": "object",
+        "description": "Primary/Secondary/JC school. From MOE.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "School name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "postalCode": {
+            "type": "string",
+            "description": "Postal code"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "level": {
+            "type": "string",
+            "description": "PRIMARY, SECONDARY, JUNIOR_COLLEGE, MIXED_LEVELS"
+          },
+          "zone": {
+            "type": "string",
+            "description": "School zone: North, South, East, West"
+          },
+          "clusterName": {
+            "type": "string",
+            "description": "MOE cluster name"
+          },
+          "natureOfSchool": {
+            "type": "string",
+            "description": "Government, Government-Aided, Independent, Specialised"
+          },
+          "specialProgrammes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Gifted Education, Integrated Programme, etc."
+          },
+          "ccas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Co-curricular activities offered"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Subjects offered"
+          },
+          "distinctiveProgrammes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Applied Learning, Learning for Life, etc."
+          },
+          "moeLevelCode": {
+            "type": "string",
+            "description": "MOE level code"
+          }
+        }
+      },
+      "Preschool": {
+        "type": "object",
+        "description": "Preschool / childcare centre. From ECDA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Centre name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "postalCode": {
+            "type": "string",
+            "description": "Postal code"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "operatorType": {
+            "type": "string",
+            "description": "Anchor Operator, Partner Operator, Private"
+          },
+          "levelOfService": {
+            "type": "string",
+            "description": "Infant Care, Childcare, Kindergarten"
+          },
+          "sparkCertified": {
+            "type": "boolean",
+            "description": "SPARK certification status"
+          },
+          "enrollmentVacancy": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Available vacancies"
+          },
+          "monthlyFee": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Monthly fee in SGD"
+          },
+          "contactNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contact number"
+          }
+        }
+      },
+      "University": {
+        "type": "object",
+        "description": "University / Polytechnic / ITE. From MOE.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Institution name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "type": {
+            "type": "string",
+            "description": "University, Polytechnic, ITE"
+          },
+          "website": {
+            "type": "string",
+            "nullable": true,
+            "description": "Website URL"
+          }
+        }
+      },
+      "ResaleTransaction": {
+        "type": "object",
+        "description": "HDB resale flat transaction. From HDB.",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Transaction month YYYY-MM"
+          },
+          "town": {
+            "type": "string",
+            "description": "HDB town, e.g. 'BEDOK', 'TAMPINES'"
+          },
+          "flatType": {
+            "type": "string",
+            "description": "1 ROOM, 2 ROOM, 3 ROOM, 4 ROOM, 5 ROOM, EXECUTIVE, MULTI-GENERATION"
+          },
+          "block": {
+            "type": "string",
+            "description": "Block number"
+          },
+          "streetName": {
+            "type": "string",
+            "description": "Street name"
+          },
+          "storeyRange": {
+            "type": "string",
+            "description": "Floor range, e.g. '07 TO 09'"
+          },
+          "floorAreaSqm": {
+            "type": "number",
+            "format": "double",
+            "description": "Floor area in sqm"
+          },
+          "flatModel": {
+            "type": "string",
+            "description": "Model A, Improved, New Generation, DBSS, etc."
+          },
+          "leaseCommenceDate": {
+            "type": "integer",
+            "description": "Year lease started"
+          },
+          "remainingLease": {
+            "type": "string",
+            "description": "Remaining lease, e.g. '61 years 04 months'"
+          },
+          "resalePrice": {
+            "type": "number",
+            "format": "double",
+            "description": "Transaction price in SGD"
+          }
+        }
+      },
+      "HDBBlock": {
+        "type": "object",
+        "description": "HDB residential block. From HDB.",
+        "properties": {
+          "blockNumber": {
+            "type": "string",
+            "description": "Block number"
+          },
+          "streetName": {
+            "type": "string",
+            "description": "Street name"
+          },
+          "town": {
+            "type": "string",
+            "description": "HDB town"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "maxFloor": {
+            "type": "integer",
+            "description": "Maximum floor number"
+          },
+          "yearCompleted": {
+            "type": "integer",
+            "description": "Year of completion"
+          },
+          "residentialUnits": {
+            "type": "integer",
+            "description": "Number of residential units"
+          }
+        }
+      },
+      "PrivateResidentialTransaction": {
+        "type": "object",
+        "description": "Private property transaction. From URA.",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "Project/condo name"
+          },
+          "street": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "area": {
+            "type": "string",
+            "description": "Planning area"
+          },
+          "district": {
+            "type": "integer",
+            "description": "Postal district number"
+          },
+          "type": {
+            "type": "string",
+            "description": "Condominium, Apartment, Detached House, etc."
+          },
+          "areaSqm": {
+            "type": "number",
+            "format": "double",
+            "description": "Floor area in sqm"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "description": "Transaction price in SGD"
+          },
+          "pricePsm": {
+            "type": "number",
+            "format": "double",
+            "description": "Price per sqm in SGD"
+          },
+          "saleDate": {
+            "type": "string",
+            "description": "Date of sale"
+          },
+          "tenure": {
+            "type": "string",
+            "description": "Freehold, 99 yrs, 999 yrs"
+          }
+        }
+      },
+      "RentalRate": {
+        "type": "object",
+        "description": "Median rental by area and type. From URA.",
+        "properties": {
+          "planningArea": {
+            "type": "string",
+            "description": "Planning area"
+          },
+          "quarter": {
+            "type": "string",
+            "description": "Quarter, e.g. '2026 Q1'"
+          },
+          "propertyType": {
+            "type": "string",
+            "description": "HDB, Condo, Landed"
+          },
+          "bedroomCount": {
+            "type": "string",
+            "description": "1BR, 2BR, 3BR, 4BR+"
+          },
+          "medianRent": {
+            "type": "number",
+            "format": "double",
+            "description": "Median monthly rent in SGD"
+          }
+        }
+      },
+      "Population": {
+        "type": "object",
+        "description": "Population by planning area. From SingStat.",
+        "properties": {
+          "planningArea": {
+            "type": "string",
+            "description": "Planning area name"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Year of data"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total population"
+          },
+          "male": {
+            "type": "integer",
+            "description": "Male population"
+          },
+          "female": {
+            "type": "integer",
+            "description": "Female population"
+          },
+          "chinese": {
+            "type": "integer",
+            "description": "Chinese population"
+          },
+          "malay": {
+            "type": "integer",
+            "description": "Malay population"
+          },
+          "indian": {
+            "type": "integer",
+            "description": "Indian population"
+          },
+          "others": {
+            "type": "integer",
+            "description": "Others population"
+          },
+          "medianAge": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Median age"
+          },
+          "elderlyPercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Percentage aged 65+"
+          },
+          "densityPerSqKm": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Population per sq km"
+          }
+        }
+      },
+      "HouseholdIncome": {
+        "type": "object",
+        "description": "Household income distribution. From SingStat.",
+        "properties": {
+          "planningArea": {
+            "type": "string",
+            "description": "Planning area"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Year"
+          },
+          "medianIncome": {
+            "type": "number",
+            "format": "double",
+            "description": "Median monthly household income (SGD)"
+          },
+          "meanIncome": {
+            "type": "number",
+            "format": "double",
+            "description": "Mean monthly household income (SGD)"
+          },
+          "below2000": {
+            "type": "number",
+            "format": "double",
+            "description": "% households earning below $2,000"
+          },
+          "above10000": {
+            "type": "number",
+            "format": "double",
+            "description": "% households earning above $10,000"
+          }
+        }
+      },
+      "LabourForce": {
+        "type": "object",
+        "description": "Labour force statistics. From MOM.",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Year"
+          },
+          "quarter": {
+            "type": "string",
+            "description": "Quarter"
+          },
+          "unemploymentRate": {
+            "type": "number",
+            "format": "double",
+            "description": "Unemployment rate %"
+          },
+          "residentUnemployment": {
+            "type": "number",
+            "format": "double",
+            "description": "Resident unemployment %"
+          },
+          "employmentRate": {
+            "type": "number",
+            "format": "double",
+            "description": "Employment rate %"
+          },
+          "labourForcePartRate": {
+            "type": "number",
+            "format": "double",
+            "description": "Labour force participation rate %"
+          }
+        }
+      },
+      "COEResult": {
+        "type": "object",
+        "description": "Monthly COE bidding result. From LTA.",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Bidding month YYYY-MM"
+          },
+          "category": {
+            "type": "string",
+            "description": "A (cars \u22641600cc), B (>1600cc), C (goods/bus), D (motorcycle), E (open)"
+          },
+          "quota": {
+            "type": "integer",
+            "description": "COEs available"
+          },
+          "bidsReceived": {
+            "type": "integer",
+            "description": "Bids received"
+          },
+          "premiumDollars": {
+            "type": "integer",
+            "description": "Quota premium in SGD"
+          }
+        }
+      },
+      "HDBResaleIndex": {
+        "type": "object",
+        "description": "HDB Resale Price Index. From HDB.",
+        "properties": {
+          "quarter": {
+            "type": "string",
+            "description": "Quarter, e.g. '2026 Q1'"
+          },
+          "index": {
+            "type": "number",
+            "format": "double",
+            "description": "Index value (2009Q1 = 100)"
+          },
+          "percentChange": {
+            "type": "number",
+            "format": "double",
+            "description": "QoQ percentage change"
+          }
+        }
+      },
+      "PropertyPriceIndex": {
+        "type": "object",
+        "description": "Private property price index. From URA.",
+        "properties": {
+          "quarter": {
+            "type": "string",
+            "description": "Quarter"
+          },
+          "residential": {
+            "type": "number",
+            "format": "double",
+            "description": "Residential index"
+          },
+          "office": {
+            "type": "number",
+            "format": "double",
+            "description": "Office index"
+          },
+          "retail": {
+            "type": "number",
+            "format": "double",
+            "description": "Retail index"
+          },
+          "industrial": {
+            "type": "number",
+            "format": "double",
+            "description": "Industrial index"
+          }
+        }
+      },
+      "ConsumerPriceIndex": {
+        "type": "object",
+        "description": "CPI by category. From SingStat.",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Month YYYY-MM"
+          },
+          "allItems": {
+            "type": "number",
+            "format": "double",
+            "description": "All items CPI"
+          },
+          "food": {
+            "type": "number",
+            "format": "double",
+            "description": "Food CPI"
+          },
+          "housing": {
+            "type": "number",
+            "format": "double",
+            "description": "Housing CPI"
+          },
+          "transport": {
+            "type": "number",
+            "format": "double",
+            "description": "Transport CPI"
+          },
+          "healthcare": {
+            "type": "number",
+            "format": "double",
+            "description": "Healthcare CPI"
+          },
+          "education": {
+            "type": "number",
+            "format": "double",
+            "description": "Education CPI"
+          },
+          "communication": {
+            "type": "number",
+            "format": "double",
+            "description": "Communication CPI"
+          }
+        }
+      },
+      "GDPGrowth": {
+        "type": "object",
+        "description": "GDP growth rate. From SingStat.",
+        "properties": {
+          "quarter": {
+            "type": "string",
+            "description": "Quarter"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Year"
+          },
+          "overallGrowth": {
+            "type": "number",
+            "format": "double",
+            "description": "Overall GDP growth %"
+          },
+          "manufacturing": {
+            "type": "number",
+            "format": "double",
+            "description": "Manufacturing growth %"
+          },
+          "construction": {
+            "type": "number",
+            "format": "double",
+            "description": "Construction growth %"
+          },
+          "services": {
+            "type": "number",
+            "format": "double",
+            "description": "Services growth %"
+          }
+        }
+      },
+      "TourismArrival": {
+        "type": "object",
+        "description": "Monthly tourism arrivals. From STB.",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Month YYYY-MM"
+          },
+          "totalArrivals": {
+            "type": "integer",
+            "description": "Total visitor arrivals"
+          },
+          "topCountry1": {
+            "type": "string",
+            "description": "Top source country"
+          },
+          "topCountry1Count": {
+            "type": "integer",
+            "description": "Arrivals from top country"
+          },
+          "averageSpend": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Average spend per visitor (SGD)"
+          }
+        }
+      },
+      "RegisteredBusiness": {
+        "type": "object",
+        "description": "ACRA registered entity. From ACRA.",
+        "properties": {
+          "uen": {
+            "type": "string",
+            "description": "Unique Entity Number"
+          },
+          "name": {
+            "type": "string",
+            "description": "Business name"
+          },
+          "entityType": {
+            "type": "string",
+            "description": "Local Company, Sole Proprietorship, Partnership, LLP, LP"
+          },
+          "status": {
+            "type": "string",
+            "description": "Live, Struck Off, In Liquidation, In Receivership"
+          },
+          "primarySsic": {
+            "type": "string",
+            "description": "Primary SSIC code"
+          },
+          "primaryActivity": {
+            "type": "string",
+            "description": "Primary activity description"
+          },
+          "registrationDate": {
+            "type": "string",
+            "description": "Registration date"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "Registered address"
+          }
+        }
+      },
+      "HawkerCentre": {
+        "type": "object",
+        "description": "Hawker centre / food centre. From SFA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Hawker centre name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "status": {
+            "type": "string",
+            "description": "Open, Closed for Renovation, etc."
+          },
+          "cookedFoodStalls": {
+            "type": "integer",
+            "description": "Number of cooked food stalls"
+          },
+          "marketStalls": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of market/produce stalls"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Photo URL"
+          }
+        }
+      },
+      "Restaurant": {
+        "type": "object",
+        "description": "Licensed food establishment. From SFA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Restaurant name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "licenceType": {
+            "type": "string",
+            "description": "Eating House, Restaurant, etc."
+          },
+          "licenceNumber": {
+            "type": "string",
+            "description": "SFA licence number"
+          }
+        }
+      },
+      "Supermarket": {
+        "type": "object",
+        "description": "Licensed supermarket. From ESG.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Store name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "licenceNumber": {
+            "type": "string",
+            "description": "Licence number"
+          },
+          "type": {
+            "type": "string",
+            "description": "Supermarket, Minimart, etc."
+          }
+        }
+      },
+      "Park": {
+        "type": "object",
+        "description": "Public park or nature reserve. From NParks.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Park name"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "hectares": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Area in hectares"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Description"
+          },
+          "type": {
+            "type": "string",
+            "description": "Park, Nature Reserve, Garden, Park Connector"
+          },
+          "facilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "BBQ pits, Playgrounds, Fitness corners, etc."
+          },
+          "openingHours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opening hours"
+          }
+        }
+      },
+      "Library": {
+        "type": "object",
+        "description": "NLB public library. From NLB.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Library name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "type": {
+            "type": "string",
+            "description": "Public, Regional, National, Community"
+          },
+          "operatingHours": {
+            "type": "string",
+            "description": "Operating hours"
+          },
+          "bookDropAvailable": {
+            "type": "boolean",
+            "description": "Has book drop"
+          }
+        }
+      },
+      "CommunityClub": {
+        "type": "object",
+        "description": "PA community club/centre. From PA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "CC name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "constituency": {
+            "type": "string",
+            "description": "GRC/SMC constituency"
+          }
+        }
+      },
+      "SportsFacility": {
+        "type": "object",
+        "description": "Public sports facility. From SportSG.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Facility name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "type": {
+            "type": "string",
+            "description": "Swimming Complex, Stadium, Gym, Courts, etc."
+          },
+          "operatingHours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Operating hours"
+          }
+        }
+      },
+      "Museum": {
+        "type": "object",
+        "description": "Museum / gallery. From MCCY.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Museum name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "type": {
+            "type": "string",
+            "description": "National, Heritage, Art, Science"
+          },
+          "admissionFree": {
+            "type": "boolean",
+            "description": "Free admission for residents"
+          }
+        }
+      },
+      "PlaceOfWorship": {
+        "type": "object",
+        "description": "Religious institution. From MCCY.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "religion": {
+            "type": "string",
+            "description": "Buddhism, Christianity, Hinduism, Islam, Taoism, Sikhism, etc."
+          },
+          "type": {
+            "type": "string",
+            "description": "Temple, Church, Mosque, etc."
+          }
+        }
+      },
+      "PostOffice": {
+        "type": "object",
+        "description": "SingPost post office / SAM. From IMDA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Post office name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "type": {
+            "type": "string",
+            "description": "Post Office, SAM Kiosk, POPStation"
+          },
+          "operatingHours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Operating hours"
+          }
+        }
+      },
+      "ATM": {
+        "type": "object",
+        "description": "Bank ATM location. From MAS.",
+        "properties": {
+          "bank": {
+            "type": "string",
+            "description": "Bank name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "cashDeposit": {
+            "type": "boolean",
+            "description": "Supports cash deposit"
+          }
+        }
+      },
+      "PetrolStation": {
+        "type": "object",
+        "description": "Petrol/gas station. From EMA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Station name and brand"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "brand": {
+            "type": "string",
+            "description": "Shell, Esso, SPC, Caltex, Sinopec"
+          },
+          "hasEVCharging": {
+            "type": "boolean",
+            "description": "Has EV charging"
+          }
+        }
+      },
+      "PlanningArea": {
+        "type": "object",
+        "description": "URA planning area boundary. From URA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Planning area name (one of 55 areas)"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region: CENTRAL, EAST, NORTH, NORTH-EAST, WEST"
+          },
+          "areaSqKm": {
+            "type": "number",
+            "format": "double",
+            "description": "Area in square kilometers"
+          },
+          "dgpZone": {
+            "type": "string",
+            "description": "Development Guide Plan zone"
+          },
+          "landUseType": {
+            "type": "string",
+            "description": "Residential, Commercial, Industrial, etc."
+          }
+        }
+      },
+      "LandParcel": {
+        "type": "object",
+        "description": "Government land sale site. From URA.",
+        "properties": {
+          "location": {
+            "type": "string",
+            "description": "Site description"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "areaSqm": {
+            "type": "number",
+            "format": "double",
+            "description": "Site area in sqm"
+          },
+          "maxGFA": {
+            "type": "number",
+            "format": "double",
+            "description": "Maximum gross floor area"
+          },
+          "zoning": {
+            "type": "string",
+            "description": "Land use zoning"
+          },
+          "tenure": {
+            "type": "string",
+            "description": "Lease tenure"
+          },
+          "expectedLaunchDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Expected launch date"
+          },
+          "status": {
+            "type": "string",
+            "description": "Available, Awarded, Launched"
+          }
+        }
+      },
+      "ConstructionProject": {
+        "type": "object",
+        "description": "BCA major construction project. From BCA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Project name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "type": {
+            "type": "string",
+            "description": "Residential, Commercial, Infrastructure, etc."
+          },
+          "expectedCompletion": {
+            "type": "string",
+            "description": "Expected completion date"
+          },
+          "contractValue": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Contract value in SGD million"
+          }
+        }
+      },
+      "WiFiHotspot": {
+        "type": "object",
+        "description": "Wireless@SG public WiFi. From IMDA.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Location name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "operator": {
+            "type": "string",
+            "description": "WiFi operator"
+          },
+          "indoor": {
+            "type": "boolean",
+            "description": "Indoor hotspot"
+          }
+        }
+      },
+      "ElectricityConsumption": {
+        "type": "object",
+        "description": "Monthly electricity consumption. From EMA.",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Month YYYY-MM"
+          },
+          "planningArea": {
+            "type": "string",
+            "nullable": true,
+            "description": "Planning area (if area-specific)"
+          },
+          "residentialGWh": {
+            "type": "number",
+            "format": "double",
+            "description": "Residential consumption in GWh"
+          },
+          "commercialGWh": {
+            "type": "number",
+            "format": "double",
+            "description": "Commercial consumption in GWh"
+          },
+          "industrialGWh": {
+            "type": "number",
+            "format": "double",
+            "description": "Industrial consumption in GWh"
+          },
+          "totalGWh": {
+            "type": "number",
+            "format": "double",
+            "description": "Total consumption in GWh"
+          }
+        }
+      },
+      "WaterConsumption": {
+        "type": "object",
+        "description": "Monthly water consumption. From PUB.",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Month YYYY-MM"
+          },
+          "domesticMGD": {
+            "type": "number",
+            "format": "double",
+            "description": "Domestic consumption in million gallons/day"
+          },
+          "nonDomesticMGD": {
+            "type": "number",
+            "format": "double",
+            "description": "Non-domestic consumption in MGD"
+          },
+          "totalMGD": {
+            "type": "number",
+            "format": "double",
+            "description": "Total consumption in MGD"
+          }
+        }
+      },
+      "VesselArrival": {
+        "type": "object",
+        "description": "Vessel arrival at Singapore port. From MPA.",
+        "properties": {
+          "vesselName": {
+            "type": "string",
+            "description": "Vessel name"
+          },
+          "imoNumber": {
+            "type": "string",
+            "description": "IMO number"
+          },
+          "vesselType": {
+            "type": "string",
+            "description": "Container, Tanker, Bulk Carrier, etc."
+          },
+          "flag": {
+            "type": "string",
+            "description": "Flag state"
+          },
+          "grossTonnage": {
+            "type": "integer",
+            "description": "Gross registered tonnage"
+          },
+          "arrivalDate": {
+            "type": "string",
+            "description": "Arrival date"
+          },
+          "berth": {
+            "type": "string",
+            "nullable": true,
+            "description": "Berth location"
+          }
+        }
+      },
+      "FlightArrival": {
+        "type": "object",
+        "description": "Flight arrival at Changi Airport. From CAAS. Real-time.",
+        "properties": {
+          "flightNumber": {
+            "type": "string",
+            "description": "Flight number, e.g. 'SQ321'"
+          },
+          "airline": {
+            "type": "string",
+            "description": "Airline name"
+          },
+          "origin": {
+            "type": "string",
+            "description": "Origin airport/city"
+          },
+          "scheduledTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Scheduled arrival time"
+          },
+          "estimatedTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Estimated arrival time"
+          },
+          "status": {
+            "type": "string",
+            "description": "On Time, Delayed, Landed, Cancelled"
+          },
+          "terminal": {
+            "type": "string",
+            "description": "Terminal number"
+          },
+          "gate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gate number"
+          }
+        }
+      },
+      "FlightDeparture": {
+        "type": "object",
+        "description": "Flight departure from Changi Airport. From CAAS. Real-time.",
+        "properties": {
+          "flightNumber": {
+            "type": "string",
+            "description": "Flight number"
+          },
+          "airline": {
+            "type": "string",
+            "description": "Airline name"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Destination airport/city"
+          },
+          "scheduledTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Scheduled departure time"
+          },
+          "estimatedTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Estimated departure time"
+          },
+          "status": {
+            "type": "string",
+            "description": "On Time, Delayed, Boarding, Departed, Cancelled"
+          },
+          "terminal": {
+            "type": "string",
+            "description": "Terminal number"
+          },
+          "gate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gate number"
+          },
+          "checkInRow": {
+            "type": "string",
+            "nullable": true,
+            "description": "Check-in counter row"
+          }
+        }
+      },
+      "Area": {
+        "type": "object",
+        "description": "Composed planning area with data from 38+ sources.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Planning area name"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Longitude"
+          },
+          "forecast": {
+            "type": "string",
+            "nullable": true,
+            "description": "2-hour weather forecast"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region"
+          },
+          "availableTaxis": {
+            "type": "integer",
+            "description": "Taxis within 3km"
+          },
+          "dengueRiskLevel": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "LOW",
+              "MODERATE",
+              "HIGH"
+            ]
+          },
+          "weatherStations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeatherStation"
+            },
+            "description": "Weather monitoring station with sensor readings in this area"
+          },
+          "waterLevels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaterLevel"
+            },
+            "description": "Canal/reservoir water level from PUB in this area"
+          },
+          "noiseReadings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoiseReading"
+            },
+            "description": "Noise monitoring station reading in this area"
+          },
+          "lightningAlerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LightningAlert"
+            },
+            "description": "Lightning warning area in this area"
+          },
+          "trafficCameras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrafficCamera"
+            },
+            "description": "Live traffic camera image in this area"
+          },
+          "trafficIncidents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrafficIncident"
+            },
+            "description": "Reported traffic incident in this area"
+          },
+          "eRPRates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ERPRate"
+            },
+            "description": "Electronic Road Pricing rate in this area"
+          },
+          "busStops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusStop"
+            },
+            "description": "Bus stop location in this area"
+          },
+          "trainStations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainStation"
+            },
+            "description": "MRT/LRT station in this area"
+          },
+          "taxiStands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxiStand"
+            },
+            "description": "Taxi stand location in this area"
+          },
+          "eVChargers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EVCharger"
+            },
+            "description": "Electric vehicle charging point in this area"
+          },
+          "bicycleParkingRacks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BicycleParkingRack"
+            },
+            "description": "Public bicycle parking in this area"
+          },
+          "carparks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Carpark"
+            },
+            "description": "HDB carpark with availability in this area"
+          },
+          "clinics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Clinic"
+            },
+            "description": "CHAS GP clinic in this area"
+          },
+          "hospitals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Hospital"
+            },
+            "description": "Hospital in this area"
+          },
+          "pharmacys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pharmacy"
+            },
+            "description": "Licensed pharmacy in this area"
+          },
+          "dengueCaseClusters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DengueCaseCluster"
+            },
+            "description": "Active dengue case cluster in this area"
+          },
+          "aEDLocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AEDLocation"
+            },
+            "description": "Automated External Defibrillator in this area"
+          },
+          "policeStations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PoliceStation"
+            },
+            "description": "Police station / NPC in this area"
+          },
+          "fireStations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FireStation"
+            },
+            "description": "SCDF fire station in this area"
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/School"
+            },
+            "description": "Primary/Secondary/JC school in this area"
+          },
+          "preschools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Preschool"
+            },
+            "description": "Preschool / childcare centre in this area"
+          },
+          "universitys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/University"
+            },
+            "description": "University / Polytechnic / ITE in this area"
+          },
+          "hDBBlocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HDBBlock"
+            },
+            "description": "HDB residential block in this area"
+          },
+          "hawkerCentres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HawkerCentre"
+            },
+            "description": "Hawker centre / food centre in this area"
+          },
+          "restaurants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Restaurant"
+            },
+            "description": "Licensed food establishment in this area"
+          },
+          "supermarkets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Supermarket"
+            },
+            "description": "Licensed supermarket in this area"
+          },
+          "parks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Park"
+            },
+            "description": "Public park or nature reserve in this area"
+          },
+          "librarys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Library"
+            },
+            "description": "NLB public library in this area"
+          },
+          "communityClubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommunityClub"
+            },
+            "description": "PA community club/centre in this area"
+          },
+          "sportsFacilitys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SportsFacility"
+            },
+            "description": "Public sports facility in this area"
+          },
+          "museums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Museum"
+            },
+            "description": "Museum / gallery in this area"
+          },
+          "placeOfWorships": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaceOfWorship"
+            },
+            "description": "Religious institution in this area"
+          },
+          "postOffices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostOffice"
+            },
+            "description": "SingPost post office / SAM in this area"
+          },
+          "aTMs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ATM"
+            },
+            "description": "Bank ATM location in this area"
+          },
+          "petrolStations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetrolStation"
+            },
+            "description": "Petrol/gas station in this area"
+          },
+          "constructionProjects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConstructionProject"
+            },
+            "description": "BCA major construction project in this area"
+          },
+          "wiFiHotspots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WiFiHotspot"
+            },
+            "description": "Wireless@SG public WiFi in this area"
+          }
+        }
+      },
+      "Region": {
+        "type": "object",
+        "description": "One of 5 compass regions.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "NORTH",
+              "SOUTH",
+              "EAST",
+              "WEST",
+              "CENTRAL"
+            ]
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "airQuality": {
+            "$ref": "#/components/schemas/AirQualityReading",
+            "nullable": true
+          },
+          "uvIndex": {
+            "$ref": "#/components/schemas/UVIndexReading",
+            "nullable": true
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Area"
+            }
+          }
+        }
+      },
+      "HazardLevel": {
+        "type": "string",
+        "enum": [
+          "GOOD",
+          "MODERATE",
+          "UNHEALTHY",
+          "VERY_UNHEALTHY",
+          "HAZARDOUS"
+        ],
+        "description": "NEA PSI hazard levels"
+      },
+      "DengueRiskLevel": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "LOW",
+          "MODERATE",
+          "HIGH"
+        ],
+        "description": "Dengue risk based on case count"
+      },
+      "RegionName": {
+        "type": "string",
+        "enum": [
+          "NORTH",
+          "SOUTH",
+          "EAST",
+          "WEST",
+          "CENTRAL"
+        ],
+        "description": "Singapore compass regions"
+      }
+    }
+  }
+}

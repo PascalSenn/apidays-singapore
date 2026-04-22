@@ -1,0 +1,17 @@
+[
+  {"name":"Maxwell Food Centre","latitude":1.2804,"longitude":103.8448,"status":"Open","cookedFoodStalls":96,"photoUrl":null},
+  {"name":"Lau Pa Sat","latitude":1.2806,"longitude":103.8505,"status":"Open","cookedFoodStalls":78,"photoUrl":null},
+  {"name":"Old Airport Road Food Centre","latitude":1.3113,"longitude":103.8833,"status":"Open","cookedFoodStalls":168,"photoUrl":null},
+  {"name":"Chinatown Complex","latitude":1.2833,"longitude":103.8432,"status":"Open","cookedFoodStalls":200,"photoUrl":null},
+  {"name":"Tiong Bahru Market","latitude":1.2867,"longitude":103.8274,"status":"Open","cookedFoodStalls":83,"photoUrl":null},
+  {"name":"Chomp Chomp Food Centre","latitude":1.3600,"longitude":103.8670,"status":"Open","cookedFoodStalls":52,"photoUrl":null},
+  {"name":"Adam Road Food Centre","latitude":1.3242,"longitude":103.8132,"status":"Open","cookedFoodStalls":40,"photoUrl":null},
+  {"name":"Newton Food Centre","latitude":1.3120,"longitude":103.8390,"status":"Open","cookedFoodStalls":93,"photoUrl":null},
+  {"name":"Amoy Street Food Centre","latitude":1.2811,"longitude":103.8470,"status":"Open","cookedFoodStalls":112,"photoUrl":null},
+  {"name":"Tekka Centre","latitude":1.3064,"longitude":103.8516,"status":"Open","cookedFoodStalls":156,"photoUrl":null},
+  {"name":"Golden Mile Food Centre","latitude":1.3028,"longitude":103.8634,"status":"Open","cookedFoodStalls":45,"photoUrl":null},
+  {"name":"Tampines Round Market","latitude":1.3540,"longitude":103.9440,"status":"Open","cookedFoodStalls":68,"photoUrl":null},
+  {"name":"Bedok Interchange Hawker Centre","latitude":1.3240,"longitude":103.9300,"status":"Open","cookedFoodStalls":58,"photoUrl":null},
+  {"name":"Taman Jurong Market","latitude":1.3350,"longitude":103.7200,"status":"Open","cookedFoodStalls":74,"photoUrl":null},
+  {"name":"Whampoa Makan Place","latitude":1.3230,"longitude":103.8570,"status":"Open","cookedFoodStalls":130,"photoUrl":null}
+]

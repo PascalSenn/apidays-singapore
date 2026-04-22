@@ -7,7 +7,7 @@ namespace Dengue.Services;
 public sealed class DengueDataStore
 {
     private const string DatasetId = "d_dbfabf16158d1b0e1c420627c0819168";
-    private static readonly string CachePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "cache", "dengue-clusters.json");
+    private static readonly string CachePath = Path.Combine(AppContext.BaseDirectory, "Data", "cache", "dengue-clusters.json");
 
     private readonly HttpClient _http;
     private readonly ILogger<DengueDataStore> _logger;
@@ -69,7 +69,7 @@ public sealed class DengueDataStore
                     var geoJson = await _http.GetStringAsync(url);
                     entries = ParseGeoJson(geoJson);
 
-                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CachePath)!);
+                    Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
                     await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(entries));
                     _logger.LogInformation("Dengue data cached to {Path}", CachePath);
                 }
@@ -226,7 +226,7 @@ public sealed class DengueDataStore
         return (sumLat / count, sumLng / count);
     }
 
-    private sealed class DengueClusterEntry
+    internal sealed class DengueClusterEntry
     {
         [JsonPropertyName("locality")]
         public string Locality { get; set; } = "";

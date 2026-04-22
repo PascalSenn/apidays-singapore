@@ -1,0 +1,39 @@
+{
+  "Ang Mo Kio": [
+    {"Name":"Ai Tong School","Address":"100 BRIGHT HILL ROAD","PostalCode":"579646","Level":0,"Zone":"North","SpecialProgrammes":["SAP"]},
+    {"Name":"Anderson Secondary School","Address":"10 ANG MO KIO STREET 53","PostalCode":"569206","Level":1,"Zone":"North","SpecialProgrammes":["Autonomous"]},
+    {"Name":"Anderson Serangoon Junior College","Address":"4500 ANG MO KIO AVENUE 6","PostalCode":"569843","Level":2,"Zone":"North","SpecialProgrammes":[]}
+  ],
+  "City": [
+    {"Name":"Raffles Institution","Address":"1 RAFFLES INSTITUTION LANE","PostalCode":"188954","Level":1,"Zone":"South","SpecialProgrammes":["IP","Autonomous"]},
+    {"Name":"Stamford Primary School","Address":"11 STAMFORD ROAD","PostalCode":"178884","Level":0,"Zone":"South","SpecialProgrammes":[]}
+  ],
+  "Bukit Timah": [
+    {"Name":"Methodist Girls School (Primary)","Address":"11 BLACKMORE DRIVE","PostalCode":"599986","Level":0,"Zone":"South","SpecialProgrammes":["SAP"]},
+    {"Name":"Hwa Chong Institution","Address":"661 BUKIT TIMAH ROAD","PostalCode":"269734","Level":3,"Zone":"South","SpecialProgrammes":["IP","SAP","Autonomous"]},
+    {"Name":"National Junior College","Address":"37 HILLCREST ROAD","PostalCode":"288913","Level":2,"Zone":"South","SpecialProgrammes":["Autonomous"]}
+  ],
+  "Tampines": [
+    {"Name":"Junyuan Primary School","Address":"20 TAMPINES STREET 11","PostalCode":"529455","Level":0,"Zone":"East","SpecialProgrammes":[]},
+    {"Name":"Tampines Secondary School","Address":"252 TAMPINES STREET 12","PostalCode":"529426","Level":1,"Zone":"East","SpecialProgrammes":["Autonomous"]},
+    {"Name":"Tampines Meridian Junior College","Address":"21 PASIR RIS STREET 71","PostalCode":"518799","Level":2,"Zone":"East","SpecialProgrammes":[]}
+  ],
+  "Queenstown": [
+    {"Name":"Queenstown Primary School","Address":"301 MARGARET DRIVE","PostalCode":"149300","Level":0,"Zone":"South","SpecialProgrammes":[]},
+    {"Name":"Queensway Secondary School","Address":"7 STRATHMORE AVENUE","PostalCode":"148510","Level":1,"Zone":"South","SpecialProgrammes":[]}
+  ],
+  "Woodlands": [
+    {"Name":"Woodlands Primary School","Address":"30 WOODLANDS DRIVE 14","PostalCode":"738068","Level":0,"Zone":"North","SpecialProgrammes":[]},
+    {"Name":"Woodlands Ring Secondary School","Address":"10 WOODLANDS RING ROAD","PostalCode":"737880","Level":1,"Zone":"North","SpecialProgrammes":["Autonomous"]},
+    {"Name":"Innova Junior College","Address":"2 WOODLANDS CLOSE","PostalCode":"737907","Level":2,"Zone":"North","SpecialProgrammes":[]}
+  ],
+  "Jurong West": [
+    {"Name":"Jurong West Primary School","Address":"30 JURONG WEST STREET 41","PostalCode":"649401","Level":0,"Zone":"West","SpecialProgrammes":[]},
+    {"Name":"Pioneer Secondary School","Address":"10 JURONG WEST STREET 61","PostalCode":"648369","Level":1,"Zone":"West","SpecialProgrammes":[]}
+  ],
+  "Bedok": [
+    {"Name":"Bedok Green Primary School","Address":"31 BEDOK SOUTH AVENUE 2","PostalCode":"469213","Level":0,"Zone":"East","SpecialProgrammes":[]},
+    {"Name":"Bedok South Secondary School","Address":"1 JALAN LANGGAR BEDOK","PostalCode":"468585","Level":1,"Zone":"East","SpecialProgrammes":["Autonomous"]},
+    {"Name":"Temasek Junior College","Address":"2 TAMPINES AVENUE 9","PostalCode":"529564","Level":2,"Zone":"East","SpecialProgrammes":["Autonomous"]}
+  ]
+}

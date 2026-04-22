@@ -1,0 +1,125 @@
+@host = http://localhost:5110
+
+## ===========================
+## Weather
+## ===========================
+
+### 2-Hour Weather Forecast
+GET {{host}}/v1/environment/2-hour-weather-forecast
+
+### 24-Hour Weather Forecast
+GET {{host}}/v1/environment/24-hour-weather-forecast
+
+### 4-Day Weather Forecast
+GET {{host}}/v1/environment/4-day-weather-forecast
+
+### Rainfall
+GET {{host}}/v1/environment/rainfall
+
+### Air Temperature
+GET {{host}}/v1/environment/air-temperature
+
+### Relative Humidity
+GET {{host}}/v1/environment/relative-humidity
+
+### Wind Direction
+GET {{host}}/v1/environment/wind-direction
+
+### Wind Speed
+GET {{host}}/v1/environment/wind-speed
+
+## ===========================
+## Air Quality
+## ===========================
+
+### PM2.5
+GET {{host}}/v1/environment/pm25
+
+### PSI
+GET {{host}}/v1/environment/psi
+
+### UV Index
+GET {{host}}/v1/environment/uv-index
+
+## ===========================
+## Traffic
+## ===========================
+
+### Traffic Camera Images
+GET {{host}}/v1/transport/traffic-images
+
+### Taxi Availability
+GET {{host}}/v1/transport/taxi-availability
+
+## ===========================
+## Parking
+## ===========================
+
+### Carpark Availability
+GET {{host}}/v1/transport/carpark-availability
+
+### Carpark Info
+GET {{host}}/api/parking/carpark-info
+
+## ===========================
+## Dengue
+## ===========================
+
+### Dengue Clusters
+GET {{host}}/api/dengue/clusters
+
+## ===========================
+## Food
+## ===========================
+
+### Hawker Centres
+GET {{host}}/api/food/hawker-centres
+
+## ===========================
+## Healthcare
+## ===========================
+
+### Clinics
+GET {{host}}/api/healthcare/clinics
+
+## ===========================
+## Education
+## ===========================
+
+### Schools
+GET {{host}}/api/education/schools
+
+## ===========================
+## Housing
+## ===========================
+
+### HDB Resale Prices
+GET {{host}}/api/housing/resale-prices
+
+## ===========================
+## Demographics
+## ===========================
+
+### Population
+GET {{host}}/api/demographics/population
+
+## ===========================
+## GraphQL
+## ===========================
+
+### GraphQL - List Areas
+POST {{host}}/graphql
+Content-Type: application/json
+
+{
+  "query": "{ areas { name forecast region { name } } }"
+}
+
+### GraphQL - Area Deep Dive
+POST {{host}}/graphql
+Content-Type: application/json
+
+{
+  "query": "query AreaDeepDive($name: String!) { areaByName(name: $name) { name forecast latitude longitude trafficCameras { cameraId imageUrl } hawkerCentres { name status } dengueClusters { locality caseCount } } }",
+  "variables": { "name": "Bedok" }
+}

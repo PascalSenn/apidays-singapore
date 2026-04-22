@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "general": {
+        "temperature": {
+          "low": 25,
+          "high": 34
+        },
+        "relative_humidity": {
+          "low": 55,
+          "high": 95
+        },
+        "wind": {
+          "speed": {
+            "low": 10,
+            "high": 20
+          },
+          "direction": "SSE"
+        }
+      },
+      "periods": [
+        {
+          "regions": {
+            "north": "Partly Cloudy",
+            "south": "Light Showers",
+            "east": "Thundery Showers",
+            "west": "Fair",
+            "central": "Partly Cloudy"
+          }
+        }
+      ]
+    }
+  ]
+}

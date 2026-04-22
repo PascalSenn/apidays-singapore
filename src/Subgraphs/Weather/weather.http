@@ -1,0 +1,28 @@
+@host = http://localhost:5100
+
+### 2-Hour Weather Forecast
+GET {{host}}/v1/environment/2-hour-weather-forecast
+
+### 24-Hour Weather Forecast
+GET {{host}}/v1/environment/24-hour-weather-forecast
+
+### 4-Day Weather Forecast
+GET {{host}}/v1/environment/4-day-weather-forecast
+
+### Rainfall
+GET {{host}}/v1/environment/rainfall
+
+### Air Temperature
+GET {{host}}/v1/environment/air-temperature
+
+### Relative Humidity
+GET {{host}}/v1/environment/relative-humidity
+
+### Wind Direction
+GET {{host}}/v1/environment/wind-direction
+
+### Wind Speed
+GET {{host}}/v1/environment/wind-speed
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

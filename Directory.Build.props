@@ -8,4 +8,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <NoWarn>$(NoWarn);AD0001</NoWarn>
     </PropertyGroup>
+    <ItemGroup>
+        <Using Include="System.IO.Path" Alias="Path" />
+        <Using Include="System.Text.Json" />
+    </ItemGroup>
 </Project>

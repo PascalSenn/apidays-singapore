@@ -1,0 +1,10 @@
+[
+  {"locality":"Aljunied Crescent / Geylang East Avenue 1","caseCount":12,"breedingSitesHomes":3,"breedingSitesPublicPlaces":1,"breedingSitesConstruction":0,"latitude":1.3180,"longitude":103.8840},
+  {"locality":"Tampines Street 81 / Tampines Avenue 5","caseCount":8,"breedingSitesHomes":2,"breedingSitesPublicPlaces":0,"breedingSitesConstruction":1,"latitude":1.3530,"longitude":103.9440},
+  {"locality":"Jurong West Street 42 / Jurong West Avenue 1","caseCount":15,"breedingSitesHomes":5,"breedingSitesPublicPlaces":2,"breedingSitesConstruction":1,"latitude":1.3490,"longitude":103.7190},
+  {"locality":"Woodlands Drive 16 / Woodlands Avenue 6","caseCount":6,"breedingSitesHomes":1,"breedingSitesPublicPlaces":1,"breedingSitesConstruction":0,"latitude":1.4380,"longitude":103.7860},
+  {"locality":"Ang Mo Kio Avenue 3 / Ang Mo Kio Street 21","caseCount":10,"breedingSitesHomes":4,"breedingSitesPublicPlaces":0,"breedingSitesConstruction":2,"latitude":1.3691,"longitude":103.8454},
+  {"locality":"Bedok North Road / Bedok Reservoir Road","caseCount":9,"breedingSitesHomes":2,"breedingSitesPublicPlaces":2,"breedingSitesConstruction":0,"latitude":1.3300,"longitude":103.9320},
+  {"locality":"Choa Chu Kang Avenue 4 / Choa Chu Kang Drive","caseCount":7,"breedingSitesHomes":3,"breedingSitesPublicPlaces":0,"breedingSitesConstruction":1,"latitude":1.3850,"longitude":103.7470},
+  {"locality":"Toa Payoh Lorong 1 / Toa Payoh Lorong 2","caseCount":11,"breedingSitesHomes":4,"breedingSitesPublicPlaces":1,"breedingSitesConstruction":0,"latitude":1.3343,"longitude":103.8490}
+]

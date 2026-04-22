@@ -1,0 +1,7 @@
+@host = http://localhost:5109
+
+### Population
+GET {{host}}/api/demographics/population
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

@@ -1,0 +1,7 @@
+@host = http://localhost:5105
+
+### Hawker Centres
+GET {{host}}/api/food/hawker-centres
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

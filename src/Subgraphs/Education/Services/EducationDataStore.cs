@@ -8,7 +8,7 @@ namespace Education.Services;
 public sealed class EducationDataStore
 {
     private const string DatasetId = "d_688b934f82c1059ed0a6993d2a829089";
-    private static readonly string CachePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "cache", "schools.json");
+    private static readonly string CachePath = Path.Combine(AppContext.BaseDirectory, "Data", "cache", "schools.json");
 
     private readonly HttpClient _httpClient;
     private Dictionary<string, List<School>>? _schoolsByArea;
@@ -63,7 +63,7 @@ public sealed class EducationDataStore
         var csvContent = await _httpClient.GetStringAsync(pollResponse.Data.Url);
         var result = ParseCsv(csvContent);
 
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CachePath)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
         await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(result));
 
         return result;

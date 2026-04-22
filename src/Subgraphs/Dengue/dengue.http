@@ -1,0 +1,7 @@
+@host = http://localhost:5104
+
+### Dengue Clusters
+GET {{host}}/api/dengue/clusters
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

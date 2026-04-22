@@ -9,6 +9,7 @@ public sealed class TrafficApiClient
 {
     private static readonly TimeSpan CameraCacheTtl = TimeSpan.FromMinutes(1);
     private const string CameraCacheKey = "traffic:cameras";
+    private static readonly string CacheDir = Path.Combine(AppContext.BaseDirectory, "Data", "cache");
 
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache;
@@ -44,29 +45,41 @@ public sealed class TrafficApiClient
 
         try
         {
-            using var response = await _httpClient.GetAsync("v1/transport/traffic-images");
-            response.EnsureSuccessStatusCode();
+            JsonDocument doc;
+            var cacheFile = Path.Combine(CacheDir, "traffic-images.json");
 
-            using var stream = await response.Content.ReadAsStreamAsync();
-            using var doc = await JsonDocument.ParseAsync(stream);
-
-            var items = doc.RootElement.GetProperty("items");
-            foreach (var item in items.EnumerateArray())
+            if (File.Exists(cacheFile))
             {
-                if (!item.TryGetProperty("cameras", out var camerasArray))
-                {
-                    continue;
-                }
+                doc = JsonDocument.Parse(await File.ReadAllTextAsync(cacheFile));
+            }
+            else
+            {
+                using var response = await _httpClient.GetAsync("v1/transport/traffic-images");
+                response.EnsureSuccessStatusCode();
+                using var stream = await response.Content.ReadAsStreamAsync();
+                doc = await JsonDocument.ParseAsync(stream);
+            }
 
-                foreach (var cam in camerasArray.EnumerateArray())
+            using (doc)
+            {
+                var items = doc.RootElement.GetProperty("items");
+                foreach (var item in items.EnumerateArray())
                 {
-                    var cameraId = cam.GetProperty("camera_id").GetString() ?? "";
-                    var lat = cam.GetProperty("location").GetProperty("latitude").GetDouble();
-                    var lng = cam.GetProperty("location").GetProperty("longitude").GetDouble();
-                    var imageUrl = cam.GetProperty("image").GetString() ?? "";
-                    var timestamp = cam.GetProperty("timestamp").GetDateTime();
+                    if (!item.TryGetProperty("cameras", out var camerasArray))
+                    {
+                        continue;
+                    }
 
-                    cameras.Add(new TrafficCamera(cameraId, lat, lng, imageUrl, timestamp));
+                    foreach (var cam in camerasArray.EnumerateArray())
+                    {
+                        var cameraId = cam.GetProperty("camera_id").GetString() ?? "";
+                        var lat = cam.GetProperty("location").GetProperty("latitude").GetDouble();
+                        var lng = cam.GetProperty("location").GetProperty("longitude").GetDouble();
+                        var imageUrl = cam.GetProperty("image").GetString() ?? "";
+                        var timestamp = cam.GetProperty("timestamp").GetDateTime();
+
+                        cameras.Add(new TrafficCamera(cameraId, lat, lng, imageUrl, timestamp));
+                    }
                 }
             }
         }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using AirQuality.Types;
 using Microsoft.Extensions.Caching.Memory;
@@ -161,8 +162,18 @@ public sealed class AirQualityApiClient(HttpClient httpClient, IMemoryCache cach
         }
     }
 
+    private static readonly string CacheDir = Path.Combine(AppContext.BaseDirectory, "Data", "cache");
+
     private async Task<T?> FetchAsync<T>(string path) where T : class
     {
+        var segment = path.Split('?')[0].Split('/')[^1];
+        var cacheFile = Path.Combine(CacheDir, segment + ".json");
+        if (File.Exists(cacheFile))
+        {
+            var json = await File.ReadAllTextAsync(cacheFile);
+            return JsonSerializer.Deserialize<T>(json);
+        }
+
         var response = await httpClient.GetAsync(path);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>();

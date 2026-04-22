@@ -1,0 +1,84 @@
+{
+  "items": [
+    {
+      "forecasts": [
+        {
+          "date": "2026-04-12",
+          "forecast": "Partly Cloudy with Afternoon Showers",
+          "temperature": {
+            "low": 25,
+            "high": 34
+          },
+          "relative_humidity": {
+            "low": 55,
+            "high": 95
+          },
+          "wind": {
+            "speed": {
+              "low": 10,
+              "high": 20
+            },
+            "direction": "SSE"
+          }
+        },
+        {
+          "date": "2026-04-13",
+          "forecast": "Thundery Showers",
+          "temperature": {
+            "low": 24,
+            "high": 33
+          },
+          "relative_humidity": {
+            "low": 60,
+            "high": 95
+          },
+          "wind": {
+            "speed": {
+              "low": 10,
+              "high": 25
+            },
+            "direction": "S"
+          }
+        },
+        {
+          "date": "2026-04-14",
+          "forecast": "Fair and Warm",
+          "temperature": {
+            "low": 26,
+            "high": 35
+          },
+          "relative_humidity": {
+            "low": 50,
+            "high": 90
+          },
+          "wind": {
+            "speed": {
+              "low": 5,
+              "high": 15
+            },
+            "direction": "SE"
+          }
+        },
+        {
+          "date": "2026-04-15",
+          "forecast": "Light Showers",
+          "temperature": {
+            "low": 25,
+            "high": 33
+          },
+          "relative_humidity": {
+            "low": 60,
+            "high": 95
+          },
+          "wind": {
+            "speed": {
+              "low": 10,
+              "high": 20
+            },
+            "direction": "SSE"
+          }
+        }
+      ]
+    }
+  ]
+}

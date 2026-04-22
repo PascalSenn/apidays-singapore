@@ -1,0 +1,10 @@
+@host = http://localhost:5102
+
+### Traffic Camera Images
+GET {{host}}/v1/transport/traffic-images
+
+### Taxi Availability
+GET {{host}}/v1/transport/taxi-availability
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

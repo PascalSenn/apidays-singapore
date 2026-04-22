@@ -2,6 +2,8 @@
     <ItemGroup>
         <PackageReference Include="HotChocolate.AspNetCore.CommandLine" />
         <PackageReference Include="HotChocolate.Fusion.AspNetCore" />
+        <PackageReference Include="Yarp.ReverseProxy" />
+        <PackageReference Include="Microsoft.Extensions.ServiceDiscovery.Yarp" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\Defaults\ServiceDefaults\ServiceDefaults.csproj" />

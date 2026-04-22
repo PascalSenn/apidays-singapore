@@ -7,7 +7,7 @@ namespace Food.Services;
 public sealed class FoodDataStore
 {
     private const string DatasetId = "d_4a086da0a5553be1d89383cd90d07ecd";
-    private static readonly string CachePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "cache", "hawker-centres.json");
+    private static readonly string CachePath = Path.Combine(AppContext.BaseDirectory, "Data", "cache", "hawker-centres.json");
 
     private readonly HttpClient _http;
     private readonly ILogger<FoodDataStore> _logger;
@@ -69,7 +69,7 @@ public sealed class FoodDataStore
                     var geoJson = await _http.GetStringAsync(url);
                     entries = ParseGeoJson(geoJson);
 
-                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CachePath)!);
+                    Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
                     await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(entries));
                     _logger.LogInformation("Hawker centre data cached to {Path}", CachePath);
                 }
@@ -162,7 +162,7 @@ public sealed class FoodDataStore
         return entries;
     }
 
-    private sealed class HawkerCentreEntry
+    internal sealed class HawkerCentreEntry
     {
         [JsonPropertyName("name")]
         public string Name { get; set; } = "";

@@ -9,6 +9,7 @@ public sealed class TaxiApiClient
     private static readonly TimeSpan TaxiCacheTtl = TimeSpan.FromSeconds(30);
     private const string TaxiCacheKey = "traffic:taxis";
     private const double TaxiRadiusMeters = 2_000.0;
+    private static readonly string CacheDir = Path.Combine(AppContext.BaseDirectory, "Data", "cache");
 
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache;
@@ -46,24 +47,36 @@ public sealed class TaxiApiClient
 
         try
         {
-            using var response = await _httpClient.GetAsync("v1/transport/taxi-availability");
-            response.EnsureSuccessStatusCode();
+            JsonDocument doc;
+            var cacheFile = Path.Combine(CacheDir, "taxi-availability.json");
 
-            using var stream = await response.Content.ReadAsStreamAsync();
-            using var doc = await JsonDocument.ParseAsync(stream);
-
-            var features = doc.RootElement.GetProperty("features");
-            foreach (var feature in features.EnumerateArray())
+            if (File.Exists(cacheFile))
             {
-                var geometry = feature.GetProperty("geometry");
-                var coordinates = geometry.GetProperty("coordinates");
+                doc = JsonDocument.Parse(await File.ReadAllTextAsync(cacheFile));
+            }
+            else
+            {
+                using var response = await _httpClient.GetAsync("v1/transport/taxi-availability");
+                response.EnsureSuccessStatusCode();
+                using var stream = await response.Content.ReadAsStreamAsync();
+                doc = await JsonDocument.ParseAsync(stream);
+            }
 
-                foreach (var coord in coordinates.EnumerateArray())
+            using (doc)
+            {
+                var features = doc.RootElement.GetProperty("features");
+                foreach (var feature in features.EnumerateArray())
                 {
-                    // GeoJSON format: [longitude, latitude]
-                    var lng = coord[0].GetDouble();
-                    var lat = coord[1].GetDouble();
-                    positions.Add((lat, lng));
+                    var geometry = feature.GetProperty("geometry");
+                    var coordinates = geometry.GetProperty("coordinates");
+
+                    foreach (var coord in coordinates.EnumerateArray())
+                    {
+                        // GeoJSON format: [longitude, latitude]
+                        var lng = coord[0].GetDouble();
+                        var lat = coord[1].GetDouble();
+                        positions.Add((lat, lng));
+                    }
                 }
             }
         }

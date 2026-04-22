@@ -8,7 +8,7 @@ namespace Healthcare.Services;
 public sealed partial class HealthcareDataStore
 {
     private const string DatasetId = "d_548c33ea2d99e29ec63a7cc9edcccedc";
-    private static readonly string CachePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "cache", "clinics.json");
+    private static readonly string CachePath = Path.Combine(AppContext.BaseDirectory, "Data", "cache", "clinics.json");
 
     private readonly HttpClient _http;
     private readonly ILogger<HealthcareDataStore> _logger;
@@ -70,7 +70,7 @@ public sealed partial class HealthcareDataStore
                     var geoJson = await _http.GetStringAsync(url);
                     entries = ParseGeoJson(geoJson);
 
-                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CachePath)!);
+                    Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
                     await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(entries));
                     _logger.LogInformation("Clinic data cached to {Path}", CachePath);
                 }
@@ -199,7 +199,7 @@ public sealed partial class HealthcareDataStore
     [GeneratedRegex(@"<td>(.*?)</td>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex TdRegex();
 
-    private sealed class ClinicEntry
+    internal sealed class ClinicEntry
     {
         [JsonPropertyName("name")]
         public string Name { get; set; } = "";

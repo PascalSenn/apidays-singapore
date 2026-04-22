@@ -8,7 +8,7 @@ namespace Demographics.Services;
 public sealed class DemographicsDataStore
 {
     private const string DatasetId = "d_e7ae90176a68945837ad67892b898466";
-    private static readonly string CachePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "cache", "population.json");
+    private static readonly string CachePath = Path.Combine(AppContext.BaseDirectory, "Data", "cache", "population.json");
 
     // Planning areas that map to "City"
     private static readonly HashSet<string> CityPlanningAreas = new(StringComparer.OrdinalIgnoreCase)
@@ -74,7 +74,7 @@ public sealed class DemographicsDataStore
         var csvContent = await _httpClient.GetStringAsync(pollResponse.Data.Url);
         var result = ParseCsv(csvContent);
 
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CachePath)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
         await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(result));
 
         return result;

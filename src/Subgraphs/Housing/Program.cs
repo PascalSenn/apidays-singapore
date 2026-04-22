@@ -2,6 +2,7 @@ using ServiceDefaults;
 using SourceSchemaDefaults;
 using Housing.Properties;
 using Housing.Services;
+using Housing.Types;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,7 +16,16 @@ builder
     .AddDefaultSettings()
     .AddHousingTypes();
 
+builder.Services.AddOpenApi();
+
 var app = builder.Build();
+
+app.MapOpenApi();
+
+app.MapGet("/api/housing/resale-prices", () =>
+        JsonSerializer.Deserialize<Dictionary<string, List<ResaleTransaction>>>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "cache", "resale-prices.json"))))
+    .WithName("GetResalePrices").WithTags("Housing");
 
 app.MapDefaultEndpoints();
 app.MapGraphQL();

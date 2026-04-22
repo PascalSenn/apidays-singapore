@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"semantic-introspection": {
+			"url": "http://localhost:5096",
+			"type": "http"
+		}
+	}
+}

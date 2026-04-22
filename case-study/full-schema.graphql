@@ -1,0 +1,1621 @@
+# ====================================================================
+# Singapore Data Gateway — Federated GraphQL Schema
+# 75 entity types across 18 categories
+# 35 government agencies
+# ====================================================================
+
+schema {
+  query: Query
+}
+
+"""Root query type for the Singapore Data Gateway."""
+type Query {
+  "Get area by name (one of 47 planning areas)."
+  areaByName(name: String!): Area
+  "List all 47 planning areas."
+  areas: [Area!]!
+  "Get region by name."
+  regionByName(name: RegionName!): Region
+  "List all 5 regions."
+  regions: [Region!]!
+
+  "2-hour weather forecast for a planning area. From NEA."
+  allWeatherForecast2Hours: [WeatherForecast2Hour!]!
+  "24-hour weather forecast with regional breakdown. From NEA."
+  allWeatherForecast24Hours: [WeatherForecast24Hour!]!
+  "4-day weather outlook. From NEA."
+  allWeatherForecast4Days: [WeatherForecast4Day!]!
+  "Weather monitoring station with sensor readings. From NEA."
+  allWeatherStations: [WeatherStation!]!
+  "Air quality with PSI, PM2.5, and derived hazard levels. From NEA."
+  allAirQualityReadings: [AirQualityReading!]!
+  "UV index reading with descriptor. From NEA."
+  allUVIndexReadings: [UVIndexReading!]!
+  "Canal/reservoir water level from PUB. From PUB."
+  allWaterLevels: [WaterLevel!]!
+  "Annual waste and recycling data. From NEA."
+  allRecyclingStatistics: [RecyclingStatistic!]!
+  "Beach water quality report. From NEA."
+  allBeachWaterQualitys: [BeachWaterQuality!]!
+  "Noise monitoring station reading. From NEA."
+  allNoiseReadings: [NoiseReading!]!
+  "Lightning warning area. From NEA."
+  allLightningAlerts: [LightningAlert!]!
+  "Haze-specific readings during haze season. From NEA."
+  allHazeReadings: [HazeReading!]!
+  "Live traffic camera image. From LTA."
+  allTrafficCameras: [TrafficCamera!]!
+  "Real-time taxi GPS position. From LTA."
+  allTaxiAvailabilitys: [TaxiAvailability!]!
+  "Reported traffic incident. From LTA."
+  allTrafficIncidents: [TrafficIncident!]!
+  "Real-time traffic speed on road segments. From LTA."
+  allTrafficSpeedBands: [TrafficSpeedBand!]!
+  "Electronic Road Pricing rate. From LTA."
+  allERPRates: [ERPRate!]!
+  "Bus stop location. From LTA."
+  allBusStops: [BusStop!]!
+  "Bus service information. From LTA."
+  allBusServices: [BusService!]!
+  "Real-time bus arrival prediction. From LTA."
+  allBusArrivals: [BusArrival!]!
+  "MRT/LRT station. From LTA."
+  allTrainStations: [TrainStation!]!
+  "MRT/LRT line. From LTA."
+  allTrainLines: [TrainLine!]!
+  "MRT/LRT service disruption. From LTA."
+  allTrainServiceAlerts: [TrainServiceAlert!]!
+  "Taxi stand location. From LTA."
+  allTaxiStands: [TaxiStand!]!
+  "Electric vehicle charging point. From LTA."
+  allEVChargers: [EVCharger!]!
+  "Public bicycle parking. From LTA."
+  allBicycleParkingRacks: [BicycleParkingRack!]!
+  "HDB carpark with availability. From HDB."
+  allCarparks: [Carpark!]!
+  "Parking rate information. From HDB."
+  allCarparkRates: [CarparkRate!]!
+  "Season parking availability. From HDB."
+  allSeasonParkingAvailabilitys: [SeasonParkingAvailability!]!
+  "CHAS GP clinic. From MOH."
+  allClinics: [Clinic!]!
+  "Hospital. From MOH."
+  allHospitals: [Hospital!]!
+  "Licensed pharmacy. From HSA."
+  allPharmacys: [Pharmacy!]!
+  "Active dengue case cluster. From NEA."
+  allDengueCaseClusters: [DengueCaseCluster!]!
+  "Automated External Defibrillator. From SCDF."
+  allAEDLocations: [AEDLocation!]!
+  "Police station / NPC. From SPF."
+  allPoliceStations: [PoliceStation!]!
+  "SCDF fire station. From SCDF."
+  allFireStations: [FireStation!]!
+  "Annual crime statistics by area. From SPF."
+  allCrimeStatistics: [CrimeStatistic!]!
+  "Primary/Secondary/JC school. From MOE."
+  allSchools: [School!]!
+  "Preschool / childcare centre. From ECDA."
+  allPreschools: [Preschool!]!
+  "University / Polytechnic / ITE. From MOE."
+  allUniversitys: [University!]!
+  "HDB resale flat transaction. From HDB."
+  allResaleTransactions: [ResaleTransaction!]!
+  "HDB residential block. From HDB."
+  allHDBBlocks: [HDBBlock!]!
+  "Private property transaction. From URA."
+  allPrivateResidentialTransactions: [PrivateResidentialTransaction!]!
+  "Median rental by area and type. From URA."
+  allRentalRates: [RentalRate!]!
+  "Population by planning area. From SingStat."
+  allPopulations: [Population!]!
+  "Household income distribution. From SingStat."
+  allHouseholdIncomes: [HouseholdIncome!]!
+  "Labour force statistics. From MOM."
+  allLabourForces: [LabourForce!]!
+  "Monthly COE bidding result. From LTA."
+  allCOEResults: [COEResult!]!
+  "HDB Resale Price Index. From HDB."
+  allHDBResaleIndexs: [HDBResaleIndex!]!
+  "Private property price index. From URA."
+  allPropertyPriceIndexs: [PropertyPriceIndex!]!
+  "CPI by category. From SingStat."
+  allConsumerPriceIndexs: [ConsumerPriceIndex!]!
+  "GDP growth rate. From SingStat."
+  allGDPGrowths: [GDPGrowth!]!
+  "Monthly tourism arrivals. From STB."
+  allTourismArrivals: [TourismArrival!]!
+  "ACRA registered entity. From ACRA."
+  allRegisteredBusinesss: [RegisteredBusiness!]!
+  "Hawker centre / food centre. From SFA."
+  allHawkerCentres: [HawkerCentre!]!
+  "Licensed food establishment. From SFA."
+  allRestaurants: [Restaurant!]!
+  "Licensed supermarket. From ESG."
+  allSupermarkets: [Supermarket!]!
+  "Public park or nature reserve. From NParks."
+  allParks: [Park!]!
+  "NLB public library. From NLB."
+  allLibrarys: [Library!]!
+  "PA community club/centre. From PA."
+  allCommunityClubs: [CommunityClub!]!
+  "Public sports facility. From SportSG."
+  allSportsFacilitys: [SportsFacility!]!
+  "Museum / gallery. From MCCY."
+  allMuseums: [Museum!]!
+  "Religious institution. From MCCY."
+  allPlaceOfWorships: [PlaceOfWorship!]!
+  "SingPost post office / SAM. From IMDA."
+  allPostOffices: [PostOffice!]!
+  "Bank ATM location. From MAS."
+  allATMs: [ATM!]!
+  "Petrol/gas station. From EMA."
+  allPetrolStations: [PetrolStation!]!
+  "URA planning area boundary. From URA."
+  allPlanningAreas: [PlanningArea!]!
+  "Government land sale site. From URA."
+  allLandParcels: [LandParcel!]!
+  "BCA major construction project. From BCA."
+  allConstructionProjects: [ConstructionProject!]!
+  "Wireless@SG public WiFi. From IMDA."
+  allWiFiHotspots: [WiFiHotspot!]!
+  "Monthly electricity consumption. From EMA."
+  allElectricityConsumptions: [ElectricityConsumption!]!
+  "Monthly water consumption. From PUB."
+  allWaterConsumptions: [WaterConsumption!]!
+  "Vessel arrival at Singapore port. From MPA."
+  allVesselArrivals: [VesselArrival!]!
+  "Flight arrival at Changi Airport. From CAAS."
+  allFlightArrivals: [FlightArrival!]!
+  "Flight departure from Changi Airport. From CAAS."
+  allFlightDepartures: [FlightDeparture!]!
+}
+
+"""One of 5 compass regions for air quality and weather reporting."""
+type Region {
+  "Region name."
+  name: RegionName!
+  "Latitude."
+  latitude: Float!
+  "Longitude."
+  longitude: Float!
+  "Air quality readings."
+  airQuality: AirQualityReading
+  "UV index."
+  uvIndex: UVIndexReading
+  "24-hour forecast."
+  forecast: WeatherForecast24Hour
+  "Areas in this region."
+  areas: [Area!]!
+}
+
+"""A named planning area in Singapore (one of 47 zones). Composes data from 38+ entity types."""
+type Area {
+  "Planning area name."
+  name: String!
+  "Latitude."
+  latitude: Float!
+  "Longitude."
+  longitude: Float!
+  "2-hour weather forecast."
+  forecast: String
+  "Region this area belongs to."
+  region: Region!
+  "Available taxis within 3km."
+  availableTaxis: Int!
+  "Dengue risk: NONE, LOW, MODERATE, HIGH."
+  dengueRiskLevel: DengueRiskLevel!
+
+  "Weather monitoring station with sensor readings in this area. From NEA."
+  weatherStations: [WeatherStation!]!
+  "Canal/reservoir water level from PUB in this area. From PUB."
+  waterLevels: [WaterLevel!]!
+  "Noise monitoring station reading in this area. From NEA."
+  noiseReadings: [NoiseReading!]!
+  "Lightning warning area in this area. From NEA."
+  lightningAlerts: [LightningAlert!]!
+  "Live traffic camera image in this area. From LTA."
+  trafficCameras: [TrafficCamera!]!
+  "Reported traffic incident in this area. From LTA."
+  trafficIncidents: [TrafficIncident!]!
+  "Electronic Road Pricing rate in this area. From LTA."
+  eRPRates: [ERPRate!]!
+  "Bus stop location in this area. From LTA."
+  busStops: [BusStop!]!
+  "MRT/LRT station in this area. From LTA."
+  trainStations: [TrainStation!]!
+  "Taxi stand location in this area. From LTA."
+  taxiStands: [TaxiStand!]!
+  "Electric vehicle charging point in this area. From LTA."
+  eVChargers: [EVCharger!]!
+  "Public bicycle parking in this area. From LTA."
+  bicycleParkingRacks: [BicycleParkingRack!]!
+  "HDB carpark with availability in this area. From HDB."
+  carparks: [Carpark!]!
+  "CHAS GP clinic in this area. From MOH."
+  clinics: [Clinic!]!
+  "Hospital in this area. From MOH."
+  hospitals: [Hospital!]!
+  "Licensed pharmacy in this area. From HSA."
+  pharmacys: [Pharmacy!]!
+  "Active dengue case cluster in this area. From NEA."
+  dengueCaseClusters: [DengueCaseCluster!]!
+  "Automated External Defibrillator in this area. From SCDF."
+  aEDLocations: [AEDLocation!]!
+  "Police station / NPC in this area. From SPF."
+  policeStations: [PoliceStation!]!
+  "SCDF fire station in this area. From SCDF."
+  fireStations: [FireStation!]!
+  "Primary/Secondary/JC school in this area. From MOE."
+  schools: [School!]!
+  "Preschool / childcare centre in this area. From ECDA."
+  preschools: [Preschool!]!
+  "University / Polytechnic / ITE in this area. From MOE."
+  universitys: [University!]!
+  "HDB residential block in this area. From HDB."
+  hDBBlocks: [HDBBlock!]!
+  "Hawker centre / food centre in this area. From SFA."
+  hawkerCentres: [HawkerCentre!]!
+  "Licensed food establishment in this area. From SFA."
+  restaurants: [Restaurant!]!
+  "Licensed supermarket in this area. From ESG."
+  supermarkets: [Supermarket!]!
+  "Public park or nature reserve in this area. From NParks."
+  parks: [Park!]!
+  "NLB public library in this area. From NLB."
+  librarys: [Library!]!
+  "PA community club/centre in this area. From PA."
+  communityClubs: [CommunityClub!]!
+  "Public sports facility in this area. From SportSG."
+  sportsFacilitys: [SportsFacility!]!
+  "Museum / gallery in this area. From MCCY."
+  museums: [Museum!]!
+  "Religious institution in this area. From MCCY."
+  placeOfWorships: [PlaceOfWorship!]!
+  "SingPost post office / SAM in this area. From IMDA."
+  postOffices: [PostOffice!]!
+  "Bank ATM location in this area. From MAS."
+  aTMs: [ATM!]!
+  "Petrol/gas station in this area. From EMA."
+  petrolStations: [PetrolStation!]!
+  "BCA major construction project in this area. From BCA."
+  constructionProjects: [ConstructionProject!]!
+  "Wireless@SG public WiFi in this area. From IMDA."
+  wiFiHotspots: [WiFiHotspot!]!
+}
+
+"""2-hour weather forecast for a planning area. From NEA. Real-time."""
+type WeatherForecast2Hour {
+  "Planning area name"
+  area: String!
+  "Weather condition: Fair, Showers, Thundery Showers, etc."
+  forecast: String!
+  "Forecast validity start"
+  validFrom: DateTime!
+  "Forecast validity end"
+  validTo: DateTime!
+}
+
+"""24-hour weather forecast with regional breakdown. From NEA. Real-time."""
+type WeatherForecast24Hour {
+  "Forecast date"
+  date: String!
+  "Overall weather outlook"
+  generalForecast: String!
+  "Minimum temperature °C"
+  temperatureLow: Int!
+  "Maximum temperature °C"
+  temperatureHigh: Int!
+  "Minimum relative humidity %"
+  humidityLow: Int!
+  "Maximum relative humidity %"
+  humidityHigh: Int!
+  "Prevailing wind direction"
+  windDirection: String!
+  "Wind speed range description"
+  windSpeed: String!
+  "North region forecast"
+  regionNorth: String!
+  "South region forecast"
+  regionSouth: String!
+  "East region forecast"
+  regionEast: String!
+  "West region forecast"
+  regionWest: String!
+  "Central region forecast"
+  regionCentral: String!
+}
+
+"""4-day weather outlook. From NEA. Real-time."""
+type WeatherForecast4Day {
+  "Forecast date"
+  date: String!
+  "Weather outlook"
+  forecast: String!
+  "Min temperature °C"
+  temperatureLow: Int!
+  "Max temperature °C"
+  temperatureHigh: Int!
+  "Min humidity %"
+  humidityLow: Int!
+  "Max humidity %"
+  humidityHigh: Int!
+  "Wind direction"
+  windDirection: String!
+  "Wind speed range"
+  windSpeed: String!
+}
+
+"""Weather monitoring station with sensor readings. From NEA. Real-time."""
+type WeatherStation {
+  "NEA station identifier"
+  id: String!
+  "Station name, e.g. 'Changi'"
+  name: String!
+  "Latitude in WGS84"
+  latitude: Float!
+  "Longitude in WGS84"
+  longitude: Float!
+  "Rainfall in mm (5-min interval)"
+  rainfall: Float
+  "Air temperature in °C"
+  temperature: Float
+  "Relative humidity %"
+  humidity: Float
+  "Wind direction in degrees"
+  windDirection: Int
+  "Wind speed in km/h"
+  windSpeed: Float
+}
+
+"""Air quality with PSI, PM2.5, and derived hazard levels. From NEA. Real-time."""
+type AirQualityReading {
+  "Region: north, south, east, west, central"
+  regionName: String!
+  "24-hour PSI reading"
+  psiTwentyFourHourly: Int!
+  "1-hour PM2.5 in µg/m³"
+  pm25OneHourly: Int!
+  "PM10 sub-index"
+  pm10SubIndex: Int!
+  "Ozone sub-index"
+  o3SubIndex: Int!
+  "Carbon monoxide sub-index"
+  coSubIndex: Int!
+  "Sulphur dioxide sub-index"
+  so2SubIndex: Int!
+  "Nitrogen dioxide 1-hour max"
+  no2OneHourMax: Int!
+  "PM2.5 sub-index"
+  pm25SubIndex: Int!
+  "UV index value (0-15+)"
+  uvIndex: Int!
+  "Derived: GOOD/MODERATE/UNHEALTHY/VERY_UNHEALTHY/HAZARDOUS"
+  hazardLevel: String!
+  "Derived: PSI < 100 AND UV < 8"
+  outdoorActivitySafe: Boolean!
+  "Derived: highest sub-index pollutant"
+  dominantPollutant: String!
+}
+
+"""UV index reading with descriptor. From NEA. Real-time."""
+type UVIndexReading {
+  "UV index value (0-15+)"
+  value: Int!
+  "Category: Low, Moderate, High, Very High, Extreme"
+  descriptor: String!
+  "Reading time"
+  timestamp: DateTime!
+}
+
+"""Canal/reservoir water level from PUB. From PUB. Real-time."""
+type WaterLevel {
+  "PUB station identifier"
+  stationId: String!
+  "Station/canal name"
+  name: String!
+  "Latitude in WGS84"
+  latitude: Float!
+  "Longitude in WGS84"
+  longitude: Float!
+  "Current water level in metres"
+  level: Float!
+  "Unit of measurement"
+  unit: String!
+  "Whether flood risk is elevated"
+  floodRisk: Boolean!
+  "Reading time"
+  timestamp: DateTime!
+}
+
+"""Annual waste and recycling data. From NEA."""
+type RecyclingStatistic {
+  "Year"
+  year: Int!
+  "Waste type: Paper, Plastic, Glass, Metal, Food, E-waste, Textile, etc."
+  wasteType: String!
+  "Total waste generated (tonnes)"
+  generatedTonnes: Float!
+  "Tonnes recycled"
+  recycledTonnes: Float!
+  "Tonnes disposed (incineration/landfill)"
+  disposedTonnes: Float!
+  "Recycling rate as percentage"
+  recyclingRate: Float!
+}
+
+"""Beach water quality report. From NEA."""
+type BeachWaterQuality {
+  "Beach name, e.g. 'East Coast Park'"
+  beach: String!
+  "Quality grade: Good, Fair, Poor"
+  grade: String!
+  "Enterococcus bacteria per 100ml"
+  enterococcusCount: Int
+  "Date of sampling"
+  sampleDate: String!
+}
+
+"""Noise monitoring station reading. From NEA. Real-time."""
+type NoiseReading {
+  "Station identifier"
+  stationId: String!
+  "Location description"
+  name: String!
+  "Latitude in WGS84"
+  latitude: Float!
+  "Longitude in WGS84"
+  longitude: Float!
+  "Noise level in dB(A)"
+  reading: Float!
+  "Reading time"
+  timestamp: DateTime!
+}
+
+"""Lightning warning area. From NEA. Real-time."""
+type LightningAlert {
+  "Area name"
+  area: String!
+  "Center latitude"
+  latitude: Float!
+  "Center longitude"
+  longitude: Float!
+  "Alert start"
+  validFrom: DateTime!
+  "Alert end"
+  validTo: DateTime!
+}
+
+"""Haze-specific readings during haze season. From NEA. Real-time."""
+type HazeReading {
+  "Region"
+  regionName: String!
+  "3-hour PSI (used during haze)"
+  psi3Hour: Int!
+  "24-hour PSI"
+  psi24Hour: Int!
+  "1-hour PM2.5"
+  pm25OneHour: Int!
+  "1-hour PM10"
+  pm10OneHour: Int!
+  "Prevailing wind direction"
+  windDirection: String!
+  "Wind speed km/h"
+  windSpeed: Float!
+  "Estimated haze source direction"
+  hazeOrigin: String
+}
+
+"""Live traffic camera image. From LTA. Real-time."""
+type TrafficCamera {
+  "Unique camera identifier"
+  cameraId: String!
+  "URL to latest camera JPEG"
+  imageUrl: String!
+  "Camera latitude"
+  latitude: Float!
+  "Camera longitude"
+  longitude: Float!
+  "Image capture time"
+  timestamp: DateTime!
+}
+
+"""Real-time taxi GPS position. From LTA. Real-time."""
+type TaxiAvailability {
+  "Taxi latitude"
+  latitude: Float!
+  "Taxi longitude"
+  longitude: Float!
+  "Position update time"
+  timestamp: DateTime!
+}
+
+"""Reported traffic incident. From LTA. Real-time."""
+type TrafficIncident {
+  "Incident type: Accident, Roadwork, Vehicle Breakdown, etc."
+  type: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Incident description"
+  message: String!
+  "Report time"
+  timestamp: DateTime!
+}
+
+"""Real-time traffic speed on road segments. From LTA. Real-time."""
+type TrafficSpeedBand {
+  "Road name"
+  roadName: String!
+  "Expressway, Arterial, etc."
+  roadCategory: String!
+  "Speed band 1-8 (1=free flow, 8=congested)"
+  speedBand: Int!
+  "Min speed km/h in this segment"
+  minimumSpeed: Int!
+  "Max speed km/h in this segment"
+  maximumSpeed: Int!
+  "Segment start latitude"
+  startLatitude: Float!
+  "Segment start longitude"
+  startLongitude: Float!
+  "Segment end latitude"
+  endLatitude: Float!
+  "Segment end longitude"
+  endLongitude: Float!
+}
+
+"""Electronic Road Pricing rate. From LTA. Real-time."""
+type ERPRate {
+  "Gantry identifier"
+  gantryId: String!
+  "Gantry location name"
+  gantryName: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Pricing zone"
+  zoneId: String!
+  "Car, Motorcycle, Heavy Vehicle, Taxi"
+  vehicleType: String!
+  "Weekday, Saturday"
+  dayType: String!
+  "Rate start time HH:MM"
+  startTime: String!
+  "Rate end time HH:MM"
+  endTime: String!
+  "Charge in SGD"
+  chargeAmount: Float!
+}
+
+"""Bus stop location. From LTA."""
+type BusStop {
+  "5-digit bus stop code"
+  busStopCode: String!
+  "Bus stop description"
+  name: String!
+  "Road name"
+  roadName: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Bus service numbers"
+  services: [String!]!
+}
+
+"""Bus service information. From LTA."""
+type BusService {
+  "Service number, e.g. '12', '961M'"
+  serviceNo: String!
+  "SBS Transit, SMRT Buses, Tower Transit, Go-Ahead"
+  operator: String!
+  "1 or 2 (loop services)"
+  direction: Int!
+  "TRUNK, FEEDER, INDUSTRIAL, TOWNLINK, EXPRESS, NITEOWL"
+  category: String!
+  "Starting bus stop code"
+  originCode: String!
+  "Ending bus stop code"
+  destinationCode: String!
+  "Loop bus stop for loop services"
+  loopDescription: String
+}
+
+"""Real-time bus arrival prediction. From LTA. Real-time."""
+type BusArrival {
+  "Bus stop code"
+  busStopCode: String!
+  "Bus service number"
+  serviceNo: String!
+  "Minutes until next bus"
+  nextBusMinutes: Int!
+  "Load: Seats Available, Standing Available, Limited Standing"
+  nextBusLoad: String!
+  "Single Deck, Double Deck, Bendy"
+  nextBusType: String!
+  "Minutes until bus after next"
+  subsequentMinutes: Int
+  "Load of subsequent bus"
+  subsequentLoad: String
+}
+
+"""MRT/LRT station. From LTA."""
+type TrainStation {
+  "Station code, e.g. 'EW5', 'NS14', 'DT1'"
+  stationCode: String!
+  "Station name"
+  stationName: String!
+  "Line: NSL, EWL, NEL, CCL, DTL, TEL, JRL, CRL, BPL, SLRT, PLRT"
+  line: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Number of exits"
+  exitCount: Int!
+}
+
+"""MRT/LRT line. From LTA."""
+type TrainLine {
+  "Line name, e.g. 'North South Line'"
+  name: String!
+  "Line code: NSL, EWL, NEL, CCL, DTL, TEL, JRL, CRL"
+  code: String!
+  "Line color hex code"
+  color: String!
+  "Number of stations"
+  stationCount: Int!
+  "Line length in km"
+  lengthKm: Float!
+  "Weekday hours, e.g. '5:30am-12:00am'"
+  operatingHoursWeekday: String!
+  "Weekend/PH hours"
+  operatingHoursWeekend: String!
+}
+
+"""MRT/LRT service disruption. From LTA. Real-time."""
+type TrainServiceAlert {
+  "Affected line code"
+  line: String!
+  "Direction of disruption"
+  direction: String!
+  "Affected station codes"
+  stations: [String!]!
+  "Normal, Delayed, Disrupted"
+  status: String!
+  "Service advisory message"
+  message: String!
+  "Alert time"
+  timestamp: DateTime!
+}
+
+"""Taxi stand location. From LTA."""
+type TaxiStand {
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Stand name/location"
+  name: String!
+  "Roadside Stand, Taxi Stand at Building"
+  type: String!
+  "Number of bays"
+  bays: Int
+}
+
+"""Electric vehicle charging point. From LTA."""
+type EVCharger {
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Charging provider name"
+  provider: String!
+  "Type 2, CCS2, CHAdeMO"
+  connectorType: String!
+  "Charging power in kW"
+  powerKw: Float!
+  "Number of charging points"
+  totalChargers: Int!
+  "Currently available chargers"
+  available: Int
+}
+
+"""Public bicycle parking. From LTA."""
+type BicycleParkingRack {
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Sheltered, Unsheltered"
+  rackType: String!
+  "Number of racks"
+  rackCount: Int!
+  "Location description"
+  description: String
+}
+
+"""HDB carpark with availability. From HDB. Real-time."""
+type Carpark {
+  "HDB carpark identifier"
+  carparkNumber: String!
+  "Carpark address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "MULTI-STOREY, SURFACE, BASEMENT, MECHANISED, etc."
+  carparkType: String!
+  "ELECTRONIC, COUPON"
+  typeOfParkingSystem: String!
+  "Short term parking hours"
+  shortTermParking: String!
+  "Night parking availability"
+  nightParking: String!
+  "Free parking hours"
+  freeParking: String!
+  "Total lot capacity"
+  totalLots: Int!
+  "Currently available lots"
+  availableLots: Int!
+  "C (car), H (heavy vehicle), Y (motorcycle)"
+  lotType: String!
+  "Derived: occupancy percentage"
+  occupancyPercent: Float!
+}
+
+"""Parking rate information. From HDB."""
+type CarparkRate {
+  "Carpark identifier"
+  carparkNumber: String!
+  "Weekday rate description"
+  weekdayRate: String!
+  "Minimum weekday duration"
+  weekdayMin: String!
+  "Saturday rate"
+  saturdayRate: String!
+  "Sunday/PH rate"
+  sundayRate: String!
+}
+
+"""Season parking availability. From HDB."""
+type SeasonParkingAvailability {
+  "Carpark identifier"
+  carparkNumber: String!
+  "Monthly rate in SGD"
+  monthlyRate: Float!
+  "Season parking lots available"
+  availableLots: Int!
+  "Car, Motorcycle"
+  vehicleType: String!
+}
+
+"""CHAS GP clinic. From MOH."""
+type Clinic {
+  "Clinic name"
+  name: String!
+  "Street address"
+  address: String!
+  "Postal code"
+  postalCode: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Contact number"
+  telephone: String
+  "Licence type"
+  licenceType: String!
+  "CHAS programme codes: CHAS_BLUE, CHAS_ORANGE, FLU_SUBS, etc."
+  programmes: [String!]!
+  "Operating hours"
+  operatingHours: String
+}
+
+"""Hospital. From MOH."""
+type Hospital {
+  "Hospital name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Contact number"
+  telephone: String
+  "Public, Private, Community"
+  type: String!
+  "Number of beds"
+  beds: Int
+  "Has emergency department"
+  emergencyDept: Boolean!
+}
+
+"""Licensed pharmacy. From HSA."""
+type Pharmacy {
+  "Pharmacy name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "HSA licence number"
+  licenceNumber: String!
+  "Operating hours"
+  operatingHours: String
+}
+
+"""Active dengue case cluster. From NEA."""
+type DengueCaseCluster {
+  "Cluster locality description"
+  locality: String!
+  "Number of cases"
+  caseCount: Int!
+  "Cluster center latitude"
+  latitude: Float!
+  "Cluster center longitude"
+  longitude: Float!
+  "Breeding sites found at homes"
+  breedingSitesHomes: Int!
+  "Breeding sites at public places"
+  breedingSitesPublicPlaces: Int!
+  "Breeding sites at construction sites"
+  breedingSitesConstruction: Int!
+}
+
+"""Automated External Defibrillator. From SCDF."""
+type AEDLocation {
+  "Building/location name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Floor/unit number"
+  floor: String
+  "Available 24/7"
+  accessible24Hours: Boolean!
+}
+
+"""Police station / NPC. From SPF."""
+type PoliceStation {
+  "Station name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Contact number"
+  telephone: String
+  "NPC, NPP, Division HQ"
+  type: String!
+}
+
+"""SCDF fire station. From SCDF."""
+type FireStation {
+  "Station name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "SCDF division"
+  division: String!
+}
+
+"""Annual crime statistics by area. From SPF."""
+type CrimeStatistic {
+  "Planning area name"
+  planningArea: String!
+  "Year"
+  year: Int!
+  "Crime category"
+  category: String!
+  "Total reported cases"
+  totalCases: Int!
+  "Cases per 100,000 residents"
+  casesPer100k: Float!
+}
+
+"""Primary/Secondary/JC school. From MOE."""
+type School {
+  "School name"
+  name: String!
+  "Street address"
+  address: String!
+  "Postal code"
+  postalCode: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "PRIMARY, SECONDARY, JUNIOR_COLLEGE, MIXED_LEVELS"
+  level: String!
+  "School zone: North, South, East, West"
+  zone: String!
+  "MOE cluster name"
+  clusterName: String!
+  "Government, Government-Aided, Independent, Specialised"
+  natureOfSchool: String!
+  "Gifted Education, Integrated Programme, etc."
+  specialProgrammes: [String!]!
+  "Co-curricular activities offered"
+  ccas: [String!]!
+  "Subjects offered"
+  subjects: [String!]!
+  "Applied Learning, Learning for Life, etc."
+  distinctiveProgrammes: [String!]!
+  "MOE level code"
+  moeLevelCode: String!
+}
+
+"""Preschool / childcare centre. From ECDA."""
+type Preschool {
+  "Centre name"
+  name: String!
+  "Street address"
+  address: String!
+  "Postal code"
+  postalCode: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Anchor Operator, Partner Operator, Private"
+  operatorType: String!
+  "Infant Care, Childcare, Kindergarten"
+  levelOfService: String!
+  "SPARK certification status"
+  sparkCertified: Boolean!
+  "Available vacancies"
+  enrollmentVacancy: Int
+  "Monthly fee in SGD"
+  monthlyFee: Float
+  "Contact number"
+  contactNumber: String
+}
+
+"""University / Polytechnic / ITE. From MOE."""
+type University {
+  "Institution name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "University, Polytechnic, ITE"
+  type: String!
+  "Website URL"
+  website: String
+}
+
+"""HDB resale flat transaction. From HDB."""
+type ResaleTransaction {
+  "Transaction month YYYY-MM"
+  month: String!
+  "HDB town, e.g. 'BEDOK', 'TAMPINES'"
+  town: String!
+  "1 ROOM, 2 ROOM, 3 ROOM, 4 ROOM, 5 ROOM, EXECUTIVE, MULTI-GENERATION"
+  flatType: String!
+  "Block number"
+  block: String!
+  "Street name"
+  streetName: String!
+  "Floor range, e.g. '07 TO 09'"
+  storeyRange: String!
+  "Floor area in sqm"
+  floorAreaSqm: Float!
+  "Model A, Improved, New Generation, DBSS, etc."
+  flatModel: String!
+  "Year lease started"
+  leaseCommenceDate: Int!
+  "Remaining lease, e.g. '61 years 04 months'"
+  remainingLease: String!
+  "Transaction price in SGD"
+  resalePrice: Float!
+}
+
+"""HDB residential block. From HDB."""
+type HDBBlock {
+  "Block number"
+  blockNumber: String!
+  "Street name"
+  streetName: String!
+  "HDB town"
+  town: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Maximum floor number"
+  maxFloor: Int!
+  "Year of completion"
+  yearCompleted: Int!
+  "Number of residential units"
+  residentialUnits: Int!
+}
+
+"""Private property transaction. From URA."""
+type PrivateResidentialTransaction {
+  "Project/condo name"
+  project: String!
+  "Street address"
+  street: String!
+  "Planning area"
+  area: String!
+  "Postal district number"
+  district: Int!
+  "Condominium, Apartment, Detached House, etc."
+  type: String!
+  "Floor area in sqm"
+  areaSqm: Float!
+  "Transaction price in SGD"
+  price: Float!
+  "Price per sqm in SGD"
+  pricePsm: Float!
+  "Date of sale"
+  saleDate: String!
+  "Freehold, 99 yrs, 999 yrs"
+  tenure: String!
+}
+
+"""Median rental by area and type. From URA."""
+type RentalRate {
+  "Planning area"
+  planningArea: String!
+  "Quarter, e.g. '2026 Q1'"
+  quarter: String!
+  "HDB, Condo, Landed"
+  propertyType: String!
+  "1BR, 2BR, 3BR, 4BR+"
+  bedroomCount: String!
+  "Median monthly rent in SGD"
+  medianRent: Float!
+}
+
+"""Population by planning area. From SingStat."""
+type Population {
+  "Planning area name"
+  planningArea: String!
+  "Year of data"
+  year: Int!
+  "Total population"
+  total: Int!
+  "Male population"
+  male: Int!
+  "Female population"
+  female: Int!
+  "Chinese population"
+  chinese: Int!
+  "Malay population"
+  malay: Int!
+  "Indian population"
+  indian: Int!
+  "Others population"
+  others: Int!
+  "Median age"
+  medianAge: Float
+  "Percentage aged 65+"
+  elderlyPercent: Float
+  "Population per sq km"
+  densityPerSqKm: Float
+}
+
+"""Household income distribution. From SingStat."""
+type HouseholdIncome {
+  "Planning area"
+  planningArea: String!
+  "Year"
+  year: Int!
+  "Median monthly household income (SGD)"
+  medianIncome: Float!
+  "Mean monthly household income (SGD)"
+  meanIncome: Float!
+  "% households earning below $2,000"
+  below2000: Float!
+  "% households earning above $10,000"
+  above10000: Float!
+}
+
+"""Labour force statistics. From MOM."""
+type LabourForce {
+  "Year"
+  year: Int!
+  "Quarter"
+  quarter: String!
+  "Unemployment rate %"
+  unemploymentRate: Float!
+  "Resident unemployment %"
+  residentUnemployment: Float!
+  "Employment rate %"
+  employmentRate: Float!
+  "Labour force participation rate %"
+  labourForcePartRate: Float!
+}
+
+"""Monthly COE bidding result. From LTA."""
+type COEResult {
+  "Bidding month YYYY-MM"
+  month: String!
+  "A (cars ≤1600cc), B (>1600cc), C (goods/bus), D (motorcycle), E (open)"
+  category: String!
+  "COEs available"
+  quota: Int!
+  "Bids received"
+  bidsReceived: Int!
+  "Quota premium in SGD"
+  premiumDollars: Int!
+}
+
+"""HDB Resale Price Index. From HDB."""
+type HDBResaleIndex {
+  "Quarter, e.g. '2026 Q1'"
+  quarter: String!
+  "Index value (2009Q1 = 100)"
+  index: Float!
+  "QoQ percentage change"
+  percentChange: Float!
+}
+
+"""Private property price index. From URA."""
+type PropertyPriceIndex {
+  "Quarter"
+  quarter: String!
+  "Residential index"
+  residential: Float!
+  "Office index"
+  office: Float!
+  "Retail index"
+  retail: Float!
+  "Industrial index"
+  industrial: Float!
+}
+
+"""CPI by category. From SingStat."""
+type ConsumerPriceIndex {
+  "Month YYYY-MM"
+  month: String!
+  "All items CPI"
+  allItems: Float!
+  "Food CPI"
+  food: Float!
+  "Housing CPI"
+  housing: Float!
+  "Transport CPI"
+  transport: Float!
+  "Healthcare CPI"
+  healthcare: Float!
+  "Education CPI"
+  education: Float!
+  "Communication CPI"
+  communication: Float!
+}
+
+"""GDP growth rate. From SingStat."""
+type GDPGrowth {
+  "Quarter"
+  quarter: String!
+  "Year"
+  year: Int!
+  "Overall GDP growth %"
+  overallGrowth: Float!
+  "Manufacturing growth %"
+  manufacturing: Float!
+  "Construction growth %"
+  construction: Float!
+  "Services growth %"
+  services: Float!
+}
+
+"""Monthly tourism arrivals. From STB."""
+type TourismArrival {
+  "Month YYYY-MM"
+  month: String!
+  "Total visitor arrivals"
+  totalArrivals: Int!
+  "Top source country"
+  topCountry1: String!
+  "Arrivals from top country"
+  topCountry1Count: Int!
+  "Average spend per visitor (SGD)"
+  averageSpend: Float
+}
+
+"""ACRA registered entity. From ACRA."""
+type RegisteredBusiness {
+  "Unique Entity Number"
+  uen: String!
+  "Business name"
+  name: String!
+  "Local Company, Sole Proprietorship, Partnership, LLP, LP"
+  entityType: String!
+  "Live, Struck Off, In Liquidation, In Receivership"
+  status: String!
+  "Primary SSIC code"
+  primarySsic: String!
+  "Primary activity description"
+  primaryActivity: String!
+  "Registration date"
+  registrationDate: String!
+  "Registered address"
+  address: String
+}
+
+"""Hawker centre / food centre. From SFA."""
+type HawkerCentre {
+  "Hawker centre name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Open, Closed for Renovation, etc."
+  status: String!
+  "Number of cooked food stalls"
+  cookedFoodStalls: Int!
+  "Number of market/produce stalls"
+  marketStalls: Int
+  "Photo URL"
+  photoUrl: String
+}
+
+"""Licensed food establishment. From SFA."""
+type Restaurant {
+  "Restaurant name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Eating House, Restaurant, etc."
+  licenceType: String!
+  "SFA licence number"
+  licenceNumber: String!
+}
+
+"""Licensed supermarket. From ESG."""
+type Supermarket {
+  "Store name"
+  name: String!
+  "Street address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Licence number"
+  licenceNumber: String!
+  "Supermarket, Minimart, etc."
+  type: String!
+}
+
+"""Public park or nature reserve. From NParks."""
+type Park {
+  "Park name"
+  name: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Area in hectares"
+  hectares: Float
+  "Description"
+  description: String
+  "Park, Nature Reserve, Garden, Park Connector"
+  type: String!
+  "BBQ pits, Playgrounds, Fitness corners, etc."
+  facilities: [String!]!
+  "Opening hours"
+  openingHours: String
+}
+
+"""NLB public library. From NLB."""
+type Library {
+  "Library name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Public, Regional, National, Community"
+  type: String!
+  "Operating hours"
+  operatingHours: String!
+  "Has book drop"
+  bookDropAvailable: Boolean!
+}
+
+"""PA community club/centre. From PA."""
+type CommunityClub {
+  "CC name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "GRC/SMC constituency"
+  constituency: String!
+}
+
+"""Public sports facility. From SportSG."""
+type SportsFacility {
+  "Facility name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Swimming Complex, Stadium, Gym, Courts, etc."
+  type: String!
+  "Operating hours"
+  operatingHours: String
+}
+
+"""Museum / gallery. From MCCY."""
+type Museum {
+  "Museum name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "National, Heritage, Art, Science"
+  type: String!
+  "Free admission for residents"
+  admissionFree: Boolean!
+}
+
+"""Religious institution. From MCCY."""
+type PlaceOfWorship {
+  "Name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Buddhism, Christianity, Hinduism, Islam, Taoism, Sikhism, etc."
+  religion: String!
+  "Temple, Church, Mosque, etc."
+  type: String!
+}
+
+"""SingPost post office / SAM. From IMDA."""
+type PostOffice {
+  "Post office name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Post Office, SAM Kiosk, POPStation"
+  type: String!
+  "Operating hours"
+  operatingHours: String
+}
+
+"""Bank ATM location. From MAS."""
+type ATM {
+  "Bank name"
+  bank: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Supports cash deposit"
+  cashDeposit: Boolean!
+}
+
+"""Petrol/gas station. From EMA."""
+type PetrolStation {
+  "Station name and brand"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Shell, Esso, SPC, Caltex, Sinopec"
+  brand: String!
+  "Has EV charging"
+  hasEVCharging: Boolean!
+}
+
+"""URA planning area boundary. From URA."""
+type PlanningArea {
+  "Planning area name (one of 55 areas)"
+  name: String!
+  "Region: CENTRAL, EAST, NORTH, NORTH-EAST, WEST"
+  region: String!
+  "Area in square kilometers"
+  areaSqKm: Float!
+  "Development Guide Plan zone"
+  dgpZone: String!
+  "Residential, Commercial, Industrial, etc."
+  landUseType: String!
+}
+
+"""Government land sale site. From URA."""
+type LandParcel {
+  "Site description"
+  location: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Site area in sqm"
+  areaSqm: Float!
+  "Maximum gross floor area"
+  maxGFA: Float!
+  "Land use zoning"
+  zoning: String!
+  "Lease tenure"
+  tenure: String!
+  "Expected launch date"
+  expectedLaunchDate: String
+  "Available, Awarded, Launched"
+  status: String!
+}
+
+"""BCA major construction project. From BCA."""
+type ConstructionProject {
+  "Project name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "Residential, Commercial, Infrastructure, etc."
+  type: String!
+  "Expected completion date"
+  expectedCompletion: String!
+  "Contract value in SGD million"
+  contractValue: Float
+}
+
+"""Wireless@SG public WiFi. From IMDA."""
+type WiFiHotspot {
+  "Location name"
+  name: String!
+  "Address"
+  address: String!
+  "Latitude"
+  latitude: Float!
+  "Longitude"
+  longitude: Float!
+  "WiFi operator"
+  operator: String!
+  "Indoor hotspot"
+  indoor: Boolean!
+}
+
+"""Monthly electricity consumption. From EMA."""
+type ElectricityConsumption {
+  "Month YYYY-MM"
+  month: String!
+  "Planning area (if area-specific)"
+  planningArea: String
+  "Residential consumption in GWh"
+  residentialGWh: Float!
+  "Commercial consumption in GWh"
+  commercialGWh: Float!
+  "Industrial consumption in GWh"
+  industrialGWh: Float!
+  "Total consumption in GWh"
+  totalGWh: Float!
+}
+
+"""Monthly water consumption. From PUB."""
+type WaterConsumption {
+  "Month YYYY-MM"
+  month: String!
+  "Domestic consumption in million gallons/day"
+  domesticMGD: Float!
+  "Non-domestic consumption in MGD"
+  nonDomesticMGD: Float!
+  "Total consumption in MGD"
+  totalMGD: Float!
+}
+
+"""Vessel arrival at Singapore port. From MPA."""
+type VesselArrival {
+  "Vessel name"
+  vesselName: String!
+  "IMO number"
+  imoNumber: String!
+  "Container, Tanker, Bulk Carrier, etc."
+  vesselType: String!
+  "Flag state"
+  flag: String!
+  "Gross registered tonnage"
+  grossTonnage: Int!
+  "Arrival date"
+  arrivalDate: String!
+  "Berth location"
+  berth: String
+}
+
+"""Flight arrival at Changi Airport. From CAAS. Real-time."""
+type FlightArrival {
+  "Flight number, e.g. 'SQ321'"
+  flightNumber: String!
+  "Airline name"
+  airline: String!
+  "Origin airport/city"
+  origin: String!
+  "Scheduled arrival time"
+  scheduledTime: DateTime!
+  "Estimated arrival time"
+  estimatedTime: DateTime
+  "On Time, Delayed, Landed, Cancelled"
+  status: String!
+  "Terminal number"
+  terminal: String!
+  "Gate number"
+  gate: String
+}
+
+"""Flight departure from Changi Airport. From CAAS. Real-time."""
+type FlightDeparture {
+  "Flight number"
+  flightNumber: String!
+  "Airline name"
+  airline: String!
+  "Destination airport/city"
+  destination: String!
+  "Scheduled departure time"
+  scheduledTime: DateTime!
+  "Estimated departure time"
+  estimatedTime: DateTime
+  "On Time, Delayed, Boarding, Departed, Cancelled"
+  status: String!
+  "Terminal number"
+  terminal: String!
+  "Gate number"
+  gate: String
+  "Check-in counter row"
+  checkInRow: String
+}
+
+enum RegionName { NORTH SOUTH EAST WEST CENTRAL }
+enum DengueRiskLevel { NONE LOW MODERATE HIGH }
+enum HazardLevel { GOOD MODERATE UNHEALTHY VERY_UNHEALTHY HAZARDOUS }
+
+scalar DateTime

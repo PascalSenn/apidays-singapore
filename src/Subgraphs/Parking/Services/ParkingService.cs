@@ -10,8 +10,8 @@ public sealed class ParkingService
     private static readonly TimeSpan AvailabilityCacheTtl = TimeSpan.FromMinutes(2);
     private const string AvailabilityCacheKey = "parking:availability";
     private const string CarparkInfoDatasetId = "d_23f946fa557947f93a8043bbef41dd09";
-    private static readonly string CacheDir = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "cache");
-    private static readonly string CacheFile = System.IO.Path.Combine(CacheDir, "carpark-info.json");
+    private static readonly string CacheDir = Path.Combine(AppContext.BaseDirectory, "Data", "cache");
+    private static readonly string CacheFile = Path.Combine(CacheDir, "carpark-info.json");
 
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache;
@@ -79,28 +79,40 @@ public sealed class ParkingService
 
         try
         {
-            using var response = await _httpClient.GetAsync("v1/transport/carpark-availability");
-            response.EnsureSuccessStatusCode();
+            JsonDocument doc;
+            var availabilityCacheFile = Path.Combine(CacheDir, "carpark-availability.json");
 
-            using var stream = await response.Content.ReadAsStreamAsync();
-            using var doc = await JsonDocument.ParseAsync(stream);
-
-            var items = doc.RootElement.GetProperty("items");
-            foreach (var item in items.EnumerateArray())
+            if (File.Exists(availabilityCacheFile))
             {
-                var carparkData = item.GetProperty("carpark_data");
-                foreach (var cp in carparkData.EnumerateArray())
+                doc = JsonDocument.Parse(await File.ReadAllTextAsync(availabilityCacheFile));
+            }
+            else
+            {
+                using var response = await _httpClient.GetAsync("v1/transport/carpark-availability");
+                response.EnsureSuccessStatusCode();
+                using var stream = await response.Content.ReadAsStreamAsync();
+                doc = await JsonDocument.ParseAsync(stream);
+            }
+
+            using (doc)
+            {
+                var items = doc.RootElement.GetProperty("items");
+                foreach (var item in items.EnumerateArray())
                 {
-                    var carparkNumber = cp.GetProperty("carpark_number").GetString() ?? "";
-                    var carparkInfo = cp.GetProperty("carpark_info");
-
-                    foreach (var info in carparkInfo.EnumerateArray())
+                    var carparkData = item.GetProperty("carpark_data");
+                    foreach (var cp in carparkData.EnumerateArray())
                     {
-                        var totalLots = int.TryParse(info.GetProperty("total_lots").GetString(), out var t) ? t : 0;
-                        var availableLots = int.TryParse(info.GetProperty("lots_available").GetString(), out var a) ? a : 0;
-                        var lotType = info.GetProperty("lot_type").GetString() ?? "C";
+                        var carparkNumber = cp.GetProperty("carpark_number").GetString() ?? "";
+                        var carparkInfo = cp.GetProperty("carpark_info");
 
-                        records.Add(new AvailabilityRecord(carparkNumber, totalLots, availableLots, lotType));
+                        foreach (var info in carparkInfo.EnumerateArray())
+                        {
+                            var totalLots = int.TryParse(info.GetProperty("total_lots").GetString(), out var t) ? t : 0;
+                            var availableLots = int.TryParse(info.GetProperty("lots_available").GetString(), out var a) ? a : 0;
+                            var lotType = info.GetProperty("lot_type").GetString() ?? "C";
+
+                            records.Add(new AvailabilityRecord(carparkNumber, totalLots, availableLots, lotType));
+                        }
                     }
                 }
             }

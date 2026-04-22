@@ -1,0 +1,10 @@
+@host = http://localhost:5103
+
+### Carpark Availability
+GET {{host}}/v1/transport/carpark-availability
+
+### Carpark Info
+GET {{host}}/api/parking/carpark-info
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

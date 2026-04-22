@@ -9,7 +9,7 @@ public sealed class HousingDataStore
 {
     private const string DatasetId = "d_8b84c4ee58e3cfc0ece0d773c8ca6abc";
     private const string MinMonth = "2025-04";
-    private static readonly string CachePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "cache", "resale-prices.json");
+    private static readonly string CachePath = Path.Combine(AppContext.BaseDirectory, "Data", "cache", "resale-prices.json");
 
     private readonly HttpClient _httpClient;
     private Dictionary<string, List<ResaleTransaction>>? _transactionsByArea;
@@ -77,7 +77,7 @@ public sealed class HousingDataStore
             var csvContent = await _httpClient.GetStringAsync(pollResponse.Data.Url);
             transactions = ParseCsv(csvContent);
 
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CachePath)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
             await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(transactions));
         }
 

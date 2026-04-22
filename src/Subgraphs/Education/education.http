@@ -1,0 +1,7 @@
+@host = http://localhost:5107
+
+### Schools
+GET {{host}}/api/education/schools
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

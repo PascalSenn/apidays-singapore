@@ -1,0 +1,13 @@
+@host = http://localhost:5101
+
+### PM2.5
+GET {{host}}/v1/environment/pm25
+
+### PSI
+GET {{host}}/v1/environment/psi
+
+### UV Index
+GET {{host}}/v1/environment/uv-index
+
+### OpenAPI Spec
+GET {{host}}/openapi/v1.json

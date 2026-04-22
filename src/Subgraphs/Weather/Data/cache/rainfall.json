@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "stations": [
+      { "id": "S104", "name": "Admiralty", "location": { "latitude": 1.4407, "longitude": 103.8011 } },
+      { "id": "S106", "name": "Pulau Ubin", "location": { "latitude": 1.4168, "longitude": 103.9673 } },
+      { "id": "S107", "name": "East Coast Parkway", "location": { "latitude": 1.3135, "longitude": 103.9625 } },
+      { "id": "S108", "name": "Marina Barrage", "location": { "latitude": 1.2799, "longitude": 103.8703 } },
+      { "id": "S109", "name": "Ang Mo Kio", "location": { "latitude": 1.3764, "longitude": 103.8492 } },
+      { "id": "S111", "name": "Changi", "location": { "latitude": 1.3678, "longitude": 103.9826 } },
+      { "id": "S115", "name": "Tuas South", "location": { "latitude": 1.2931, "longitude": 103.6181 } },
+      { "id": "S116", "name": "Pasir Panjang", "location": { "latitude": 1.2762, "longitude": 103.7768 } },
+      { "id": "S121", "name": "Choa Chu Kang", "location": { "latitude": 1.3780, "longitude": 103.7168 } },
+      { "id": "S122", "name": "Jurong Island", "location": { "latitude": 1.2661, "longitude": 103.6991 } },
+      { "id": "S24", "name": "Upper Changi Road North", "location": { "latitude": 1.3678, "longitude": 103.9826 } },
+      { "id": "S43", "name": "Kim Chuan Road", "location": { "latitude": 1.3399, "longitude": 103.8878 } },
+      { "id": "S44", "name": "Nanyang Avenue", "location": { "latitude": 1.3460, "longitude": 103.6810 } },
+      { "id": "S50", "name": "Clementi Road", "location": { "latitude": 1.3337, "longitude": 103.7768 } },
+      { "id": "S60", "name": "Sentosa Island", "location": { "latitude": 1.2500, "longitude": 103.8279 } }
+    ]
+  },
+  "items": [
+    {
+      "readings": [
+        { "station_id": "S104", "value": 0.0 },
+        { "station_id": "S106", "value": 0.2 },
+        { "station_id": "S107", "value": 0.0 },
+        { "station_id": "S108", "value": 0.0 },
+        { "station_id": "S109", "value": 0.0 },
+        { "station_id": "S111", "value": 0.6 },
+        { "station_id": "S115", "value": 1.2 },
+        { "station_id": "S116", "value": 0.0 },
+        { "station_id": "S121", "value": 0.0 },
+        { "station_id": "S122", "value": 0.4 },
+        { "station_id": "S24", "value": 0.0 },
+        { "station_id": "S43", "value": 0.0 },
+        { "station_id": "S44", "value": 5.0 },
+        { "station_id": "S50", "value": 0.0 },
+        { "station_id": "S60", "value": 0.0 }
+      ]
+    }
+  ]
+}

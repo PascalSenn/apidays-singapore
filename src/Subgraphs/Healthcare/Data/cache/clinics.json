@@ -1,0 +1,14 @@
+[
+  {"name":"Raffles Medical (City Hall)","latitude":1.2930,"longitude":103.8520,"licenceType":"Medical Clinic","telephone":"63111111","programmeCode":"CHAS"},
+  {"name":"Healthway Medical (Tampines)","latitude":1.3540,"longitude":103.9440,"licenceType":"Medical Clinic","telephone":"67812233","programmeCode":"CHAS"},
+  {"name":"Bedok Family Clinic","latitude":1.3250,"longitude":103.9310,"licenceType":"Medical Clinic","telephone":"64451122","programmeCode":"CHAS"},
+  {"name":"Woodlands Polyclinic","latitude":1.4370,"longitude":103.7870,"licenceType":"Medical Clinic","telephone":"63621200","programmeCode":"CHAS"},
+  {"name":"Jurong Medical Centre","latitude":1.3400,"longitude":103.7210,"licenceType":"Medical Clinic","telephone":"65601188","programmeCode":""},
+  {"name":"Ang Mo Kio Family Medicine","latitude":1.3700,"longitude":103.8480,"licenceType":"Medical Clinic","telephone":"64535566","programmeCode":"CHAS"},
+  {"name":"Hougang Green Medical","latitude":1.3620,"longitude":103.8860,"licenceType":"Medical Clinic","telephone":"63871234","programmeCode":"CHAS"},
+  {"name":"Tiong Bahru Dental Surgery","latitude":1.2870,"longitude":103.8270,"licenceType":"Dental Clinic","telephone":"62720088","programmeCode":""},
+  {"name":"Queenstown Medical Practice","latitude":1.2960,"longitude":103.8030,"licenceType":"Medical Clinic","telephone":"64741199","programmeCode":"CHAS"},
+  {"name":"Bishan Dental Care","latitude":1.3510,"longitude":103.8480,"licenceType":"Dental Clinic","telephone":"63530022","programmeCode":"CHAS"},
+  {"name":"Sengkang Family Clinic","latitude":1.3920,"longitude":103.8930,"licenceType":"Medical Clinic","telephone":"63867700","programmeCode":""},
+  {"name":"Yishun Family Medicine Clinic","latitude":1.4290,"longitude":103.8350,"licenceType":"Medical Clinic","telephone":"67530099","programmeCode":"CHAS"}
+]

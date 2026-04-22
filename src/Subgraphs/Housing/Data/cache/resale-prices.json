@@ -1,0 +1,35 @@
+{
+  "Ang Mo Kio": [
+    {"Month":"2025-04","FlatType":"4 ROOM","Block":"123","StreetName":"ANG MO KIO AVE 3","StoreyRange":"07 TO 09","FloorAreaSqm":93.0,"ResalePrice":520000.0,"RemainingLease":"62 years 04 months"},
+    {"Month":"2025-06","FlatType":"3 ROOM","Block":"210","StreetName":"ANG MO KIO AVE 1","StoreyRange":"04 TO 06","FloorAreaSqm":68.0,"ResalePrice":355000.0,"RemainingLease":"58 years 09 months"},
+    {"Month":"2025-08","FlatType":"5 ROOM","Block":"534","StreetName":"ANG MO KIO AVE 10","StoreyRange":"10 TO 12","FloorAreaSqm":121.0,"ResalePrice":680000.0,"RemainingLease":"70 years 01 months"},
+    {"Month":"2025-10","FlatType":"4 ROOM","Block":"407","StreetName":"ANG MO KIO AVE 10","StoreyRange":"01 TO 03","FloorAreaSqm":90.0,"ResalePrice":475000.0,"RemainingLease":"55 years 06 months"}
+  ],
+  "Bedok": [
+    {"Month":"2025-05","FlatType":"4 ROOM","Block":"18","StreetName":"BEDOK SOUTH AVE 1","StoreyRange":"07 TO 09","FloorAreaSqm":92.0,"ResalePrice":545000.0,"RemainingLease":"65 years 02 months"},
+    {"Month":"2025-07","FlatType":"5 ROOM","Block":"722","StreetName":"BEDOK RESERVOIR RD","StoreyRange":"13 TO 15","FloorAreaSqm":118.0,"ResalePrice":710000.0,"RemainingLease":"72 years 08 months"},
+    {"Month":"2025-09","FlatType":"3 ROOM","Block":"45","StreetName":"BEDOK NORTH RD","StoreyRange":"01 TO 03","FloorAreaSqm":67.0,"ResalePrice":320000.0,"RemainingLease":"51 years 03 months"}
+  ],
+  "Tampines": [
+    {"Month":"2025-04","FlatType":"5 ROOM","Block":"871","StreetName":"TAMPINES ST 84","StoreyRange":"10 TO 12","FloorAreaSqm":122.0,"ResalePrice":695000.0,"RemainingLease":"75 years 11 months"},
+    {"Month":"2025-06","FlatType":"4 ROOM","Block":"292","StreetName":"TAMPINES ST 22","StoreyRange":"04 TO 06","FloorAreaSqm":95.0,"ResalePrice":530000.0,"RemainingLease":"68 years 05 months"},
+    {"Month":"2025-08","FlatType":"3 ROOM","Block":"140","StreetName":"TAMPINES ST 11","StoreyRange":"07 TO 09","FloorAreaSqm":69.0,"ResalePrice":370000.0,"RemainingLease":"60 years 02 months"},
+    {"Month":"2025-11","FlatType":"4 ROOM","Block":"498","StreetName":"TAMPINES AVE 9","StoreyRange":"16 TO 18","FloorAreaSqm":93.0,"ResalePrice":580000.0,"RemainingLease":"80 years 00 months"}
+  ],
+  "Woodlands": [
+    {"Month":"2025-05","FlatType":"4 ROOM","Block":"672","StreetName":"WOODLANDS DRIVE 71","StoreyRange":"04 TO 06","FloorAreaSqm":93.0,"ResalePrice":460000.0,"RemainingLease":"88 years 03 months"},
+    {"Month":"2025-07","FlatType":"5 ROOM","Block":"788","StreetName":"WOODLANDS CRESCENT","StoreyRange":"10 TO 12","FloorAreaSqm":110.0,"ResalePrice":570000.0,"RemainingLease":"82 years 07 months"},
+    {"Month":"2025-10","FlatType":"3 ROOM","Block":"305","StreetName":"WOODLANDS ST 31","StoreyRange":"01 TO 03","FloorAreaSqm":66.0,"ResalePrice":300000.0,"RemainingLease":"73 years 01 months"}
+  ],
+  "Jurong West": [
+    {"Month":"2025-04","FlatType":"4 ROOM","Block":"515","StreetName":"JURONG WEST ST 52","StoreyRange":"07 TO 09","FloorAreaSqm":93.0,"ResalePrice":480000.0,"RemainingLease":"76 years 10 months"},
+    {"Month":"2025-06","FlatType":"5 ROOM","Block":"662","StreetName":"JURONG WEST ST 64","StoreyRange":"13 TO 15","FloorAreaSqm":120.0,"ResalePrice":620000.0,"RemainingLease":"85 years 04 months"},
+    {"Month":"2025-09","FlatType":"3 ROOM","Block":"301","StreetName":"JURONG WEST AVE 1","StoreyRange":"04 TO 06","FloorAreaSqm":68.0,"ResalePrice":340000.0,"RemainingLease":"69 years 08 months"},
+    {"Month":"2025-11","FlatType":"4 ROOM","Block":"408","StreetName":"JURONG WEST ST 42","StoreyRange":"10 TO 12","FloorAreaSqm":91.0,"ResalePrice":510000.0,"RemainingLease":"80 years 02 months"}
+  ],
+  "Toa Payoh": [
+    {"Month":"2025-05","FlatType":"3 ROOM","Block":"22","StreetName":"TOA PAYOH LORONG 7","StoreyRange":"04 TO 06","FloorAreaSqm":67.0,"ResalePrice":390000.0,"RemainingLease":"49 years 06 months"},
+    {"Month":"2025-08","FlatType":"4 ROOM","Block":"166","StreetName":"TOA PAYOH LORONG 1","StoreyRange":"10 TO 12","FloorAreaSqm":90.0,"ResalePrice":565000.0,"RemainingLease":"53 years 11 months"},
+    {"Month":"2025-10","FlatType":"5 ROOM","Block":"83","StreetName":"TOA PAYOH LORONG 4","StoreyRange":"07 TO 09","FloorAreaSqm":119.0,"ResalePrice":745000.0,"RemainingLease":"55 years 03 months"}
+  ]
+}

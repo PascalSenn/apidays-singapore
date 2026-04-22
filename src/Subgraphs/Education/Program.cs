@@ -2,6 +2,7 @@ using ServiceDefaults;
 using SourceSchemaDefaults;
 using Education.Properties;
 using Education.Services;
+using Education.Types;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,7 +16,16 @@ builder
     .AddDefaultSettings()
     .AddEducationTypes();
 
+builder.Services.AddOpenApi();
+
 var app = builder.Build();
+
+app.MapOpenApi();
+
+app.MapGet("/api/education/schools", () =>
+        JsonSerializer.Deserialize<Dictionary<string, List<School>>>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "cache", "schools.json"))))
+    .WithName("GetSchools").WithTags("Education");
 
 app.MapDefaultEndpoints();
 app.MapGraphQL();
