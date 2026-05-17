@@ -18,8 +18,24 @@ builder
     .ModifyRequestOptions(o => o.IncludeExceptionDetails = true)
     .AddFileSystemConfiguration("./gateway.far");
 
+var openAiKey =
+    builder.Configuration["OpenAI:ApiKey"] ?? Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+
+if (openAiKey is not null)
+{
+    builder
+        .Services.AddGraphQLGateway()
+        .AddSemanticSchemaSearch(
+            openAiKey,
+            _ => new HotChocolate.SemanticSearch.InMemory.InMemoryVectorStore(),
+            model: "text-embedding-3-small",
+            dimensions: 1536
+        );
+}
+
 // --- YARP Reverse Proxy ---
-builder.Services.AddReverseProxy()
+builder
+    .Services.AddReverseProxy()
     .LoadFromMemory(
         routes:
         [
@@ -27,17 +43,13 @@ builder.Services.AddReverseProxy()
             Route("airquality-pm25", "airquality", "/v1/environment/pm25"),
             Route("airquality-psi", "airquality", "/v1/environment/psi"),
             Route("airquality-uv", "airquality", "/v1/environment/uv-index"),
-
             // Weather (catch-all for remaining /v1/environment/ paths)
             Route("weather", "weather", "/v1/environment/{**remainder}", order: 100),
-
             // Traffic
             Route("traffic-cameras", "traffic", "/v1/transport/traffic-images"),
             Route("traffic-taxis", "traffic", "/v1/transport/taxi-availability"),
-
             // Parking availability
             Route("parking-avail", "parking", "/v1/transport/carpark-availability"),
-
             // Dataset subgraph APIs
             Route("dengue-data", "dengue", "/api/dengue/{**remainder}"),
             Route("food-data", "food", "/api/food/{**remainder}"),
@@ -59,7 +71,8 @@ builder.Services.AddReverseProxy()
             Cluster("education", "http://education-api"),
             Cluster("housing", "http://housing-api"),
             Cluster("demographics", "http://demographics-api"),
-        ])
+        ]
+    )
     .AddServiceDiscoveryDestinationResolver();
 
 var app = builder.Build();
@@ -68,73 +81,76 @@ app.UseCors(c => c.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin());
 app.MapDefaultEndpoints();
 app.MapGraphQL().WithOptions(x => x.Tool.ServeMode = ServeMode.Embedded);
 
-app.MapGet("/openapi/v1.json", async (IHttpClientFactory clientFactory) =>
-{
-    var subgraphs = new[]
+app.MapGet(
+    "/openapi/v1.json",
+    async (IHttpClientFactory clientFactory) =>
     {
-        "http://weather-api",
-        "http://airquality-api",
-        "http://traffic-api",
-        "http://parking-api",
-        "http://dengue-api",
-        "http://food-api",
-        "http://healthcare-api",
-        "http://education-api",
-        "http://housing-api",
-        "http://demographics-api",
-    };
-
-    var mergedPaths = new JsonObject();
-    var mergedSchemas = new JsonObject();
-
-    var fetchTasks = subgraphs.Select(async baseUrl =>
-    {
-        try
+        var subgraphs = new[]
         {
-            var client = clientFactory.CreateClient();
-            var doc = await client.GetFromJsonAsync<JsonObject>(
-                $"{baseUrl}/openapi/v1.json");
-            return doc;
-        }
-        catch
+            "http://weather-api",
+            "http://airquality-api",
+            "http://traffic-api",
+            "http://parking-api",
+            "http://dengue-api",
+            "http://food-api",
+            "http://healthcare-api",
+            "http://education-api",
+            "http://housing-api",
+            "http://demographics-api",
+        };
+
+        var mergedPaths = new JsonObject();
+        var mergedSchemas = new JsonObject();
+
+        var fetchTasks = subgraphs.Select(async baseUrl =>
         {
-            return null;
-        }
-    });
+            try
+            {
+                var client = clientFactory.CreateClient();
+                var doc = await client.GetFromJsonAsync<JsonObject>($"{baseUrl}/openapi/v1.json");
+                return doc;
+            }
+            catch
+            {
+                return null;
+            }
+        });
 
-    var docs = await Task.WhenAll(fetchTasks);
+        var docs = await Task.WhenAll(fetchTasks);
 
-    foreach (var doc in docs)
-    {
-        if (doc is null) continue;
-
-        if (doc["paths"] is JsonObject paths)
+        foreach (var doc in docs)
         {
-            foreach (var (path, value) in paths)
-                mergedPaths[path] = value!.DeepClone();
+            if (doc is null)
+                continue;
+
+            if (doc["paths"] is JsonObject paths)
+            {
+                foreach (var (path, value) in paths)
+                    mergedPaths[path] = value!.DeepClone();
+            }
+
+            if (doc["components"]?["schemas"] is JsonObject schemas)
+            {
+                foreach (var (name, value) in schemas)
+                    mergedSchemas[name] = value!.DeepClone();
+            }
         }
 
-        if (doc["components"]?["schemas"] is JsonObject schemas)
+        var merged = new JsonObject
         {
-            foreach (var (name, value) in schemas)
-                mergedSchemas[name] = value!.DeepClone();
-        }
+            ["openapi"] = "3.0.1",
+            ["info"] = new JsonObject
+            {
+                ["title"] = "Singapore Data Gateway API",
+                ["version"] = "1.0.0",
+            },
+            ["paths"] = mergedPaths,
+            ["components"] = new JsonObject { ["schemas"] = mergedSchemas },
+        };
+
+        return Results.Json(merged, contentType: "application/json");
     }
-
-    var merged = new JsonObject
-    {
-        ["openapi"] = "3.0.1",
-        ["info"] = new JsonObject
-        {
-            ["title"] = "Singapore Data Gateway API",
-            ["version"] = "1.0.0",
-        },
-        ["paths"] = mergedPaths,
-        ["components"] = new JsonObject { ["schemas"] = mergedSchemas },
-    };
-
-    return Results.Json(merged, contentType: "application/json");
-});
+);
 
 app.MapReverseProxy();
 app.RunWithGraphQLCommands(args);
@@ -147,7 +163,7 @@ static RouteConfig Route(string id, string clusterId, string path, int order = 0
         RouteId = id,
         ClusterId = clusterId,
         Order = order,
-        Match = new RouteMatch { Path = path }
+        Match = new RouteMatch { Path = path },
     };
 
 static ClusterConfig Cluster(string id, string address) =>
@@ -156,6 +172,9 @@ static ClusterConfig Cluster(string id, string address) =>
         ClusterId = id,
         Destinations = new Dictionary<string, DestinationConfig>
         {
-            { "default", new DestinationConfig { Address = address } }
-        }
+            {
+                "default",
+                new DestinationConfig { Address = address }
+            },
+        },
     };
