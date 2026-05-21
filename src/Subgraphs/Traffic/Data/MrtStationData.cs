@@ -2,8 +2,24 @@ using Traffic.Types;
 
 namespace Traffic.Data;
 
+/// <summary>
+/// Curated, in-memory catalogue of MRT and LRT stations indexed by their
+/// Singapore planning area. The Traffic subgraph uses this to answer the
+/// "what stations are in this area" question without needing a live LTA
+/// feed.
+/// </summary>
+/// <remarks>
+/// The list is hand-picked rather than exhaustive — it covers the major
+/// interchange and end-of-line stations relevant to the demo's planning
+/// areas. Coordinates are approximate.
+/// </remarks>
 public static class MrtStationData
 {
+    /// <summary>
+    /// Backing list of <c>(station, area)</c> pairs. The area string
+    /// matches a planning area name in
+    /// <see cref="GeoUtils.AreaCentroids"/>.
+    /// </summary>
     private static readonly List<(MrtStation Station, string Area)> _stations =
     [
         (new MrtStation("Orchard", 1.3043, 103.8322, 12), "Tanglin"),
@@ -38,8 +54,17 @@ public static class MrtStationData
         (new MrtStation("Changi Airport", 1.3574, 103.9885, 4), "Changi"),
     ];
 
+    /// <summary>
+    /// Case-insensitive index from planning-area name to the stations it
+    /// contains. Built once in the static constructor from
+    /// <see cref="_stations"/>.
+    /// </summary>
     private static readonly Dictionary<string, List<MrtStation>> _byArea;
 
+    /// <summary>
+    /// Builds <see cref="_byArea"/> from <see cref="_stations"/>. Runs
+    /// once on type initialisation.
+    /// </summary>
     static MrtStationData()
     {
         _byArea = new Dictionary<string, List<MrtStation>>(StringComparer.OrdinalIgnoreCase);
@@ -56,6 +81,18 @@ public static class MrtStationData
         }
     }
 
+    /// <summary>
+    /// Returns the curated MRT/LRT stations registered against a planning
+    /// area.
+    /// </summary>
+    /// <param name="area">
+    /// Planning area name as used by <see cref="GeoUtils.AreaCentroids"/>,
+    /// case-insensitive (e.g. <c>"Sengkang"</c>).
+    /// </param>
+    /// <returns>
+    /// All stations in <paramref name="area"/>. Empty list when the area
+    /// has no station entries.
+    /// </returns>
     public static IReadOnlyList<MrtStation> GetStationsForArea(string area)
         => _byArea.TryGetValue(area, out var list) ? list : [];
 }

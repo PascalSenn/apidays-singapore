@@ -2,69 +2,312 @@ schema {
   query: Query
 }
 
+"""
+A named Singapore sub-zone used by the National Environment Agency (NEA) when
+publishing its 2-hour weather forecast on data.gov.sg.
+"""
 type Area {
+  """
+  Resolves the Region that the given Area belongs to.
+  
+  
+  **Returns:**
+  
+  A freshly constructed Region wrapping the area's
+  RegionName.
+  """
   region: Region!
+  """
+  Returns the NEA weather station nearest to the given Area's
+  coordinate, hydrated with the most recent live readings.
+  
+  
+  **Returns:**
+  
+  The closest WeatherStation with its latest readings, or
+  null if no station data is currently available from NEA.
+  """
   nearestStation: WeatherStation
+  """
+  Gets the canonical NEA area name (e.g. "Ang Mo Kio", "Bedok", "Pulau Ubin").
+  This value matches the area string returned by the NEA 2-hour
+  forecast endpoint.
+  """
   name: String!
+  """
+  Gets the WGS84 latitude of the area's representative point, in decimal
+  degrees. Typical Singapore values fall in the range 1.2 - 1.5.
+  """
   latitude: Float!
+  """
+  Gets the WGS84 longitude of the area's representative point, in decimal
+  degrees. Typical Singapore values fall in the range 103.6 - 104.0.
+  """
   longitude: Float!
+  """
+  Gets the latest NEA 2-hour forecast phrase for this area (e.g. "Cloudy",
+  "Light Rain", "Partly Cloudy (Day)") or null when no current forecast
+  is available for the area.
+  """
   forecast: String
 }
 
+"""
+A single day's entry in the National Environment Agency (NEA) 4-day weather
+outlook for Singapore, sourced from the data.gov.sg
+/v1/environment/4-day-weather-forecast endpoint.
+"""
 type DayForecast {
+  """
+  The calendar date the forecast applies to (Singapore local time, no time-of-day
+  component). Parsed from the NEA date field; falls back to today's date if
+  the upstream value cannot be parsed.
+  """
   date: LocalDate!
+  """
+  Short human-readable forecast description for the day (e.g. "Thundery Showers",
+  "Partly Cloudy"). Returns "N/A" when NEA does not provide a value.
+  """
   forecast: String!
+  "Expected daily low air temperature in degrees Celsius (°C)."
   temperatureLow: Int!
+  "Expected daily high air temperature in degrees Celsius (°C)."
   temperatureHigh: Int!
+  "Expected daily low relative humidity, as a percentage (%)."
   humidityLow: Int!
+  "Expected daily high relative humidity, as a percentage (%)."
   humidityHigh: Int!
+  """
+  Expected wind-speed range as a pre-formatted string in the form
+  "low-high km/h" (e.g. "10-20 km/h"). Returns "N/A" if NEA does not
+  supply a value.
+  """
   windSpeed: String!
+  """
+  Expected predominant wind direction as a cardinal/intercardinal label
+  (e.g. "N", "NE", "SSW"). Returns "N/A" if NEA does not supply a value.
+  """
   windDirection: String!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup
+  """
+  Looks up a single Area by its canonical NEA name. Marked with
+  [Lookup] so Fusion can resolve Area entities by name
+  across federated subgraphs.
+  
+  
+  **Returns:**
+  
+  The matching Area, or null if no area with that name
+  exists in the NEA catalogue.
+  """
+  areaByName("""
+  The canonical NEA area name to look up (case-insensitive, e.g. "Tampines",
+  "ang mo kio").
+  """ name: String!): Area @lookup
+  """
+  Returns every Area defined by NEA, each hydrated with its
+  current 2-hour forecast text where available.
+  
+  
+  **Returns:**
+  
+  A read-only list of all NEA areas (currently around 47 sub-zones spanning
+  the five Singapore regions). Never null; may have missing forecast
+  text for individual areas if the upstream NEA payload omits them.
+  """
   areas: [Area!]!
-  regionByName(name: RegionName!): Region @lookup
+  """
+  Looks up a single Region by its RegionName.
+  Marked with [Lookup] so Fusion can resolve Region
+  entities by name across federated subgraphs.
+  
+  
+  **Returns:**
+  
+  A newly constructed Region wrapping name.
+  Always non-null for any valid enum value.
+  """
+  regionByName(
+    "The compass-style region identifier to resolve."
+    name: RegionName!
+  ): Region @lookup
+  """
+  Returns the full set of Singapore NEA regions: north, south, east, west and
+  central.
+  
+  
+  **Returns:**
+  
+  A read-only list of five Region instances, one per
+  RegionName value, in a fixed order.
+  """
   regions: [Region!]!
+  """
+  Returns the National Environment Agency's (NEA) 4-day weather outlook for
+  Singapore, with one DayForecast entry per upcoming day.
+  
+  
+  **Returns:**
+  
+  A read-only list of four day-by-day forecasts (temperature in °C, humidity
+  in %, wind speed as a "low-high km/h" string, wind direction as a
+  cardinal label). Returns an empty list if the upstream NEA payload is
+  missing or empty.
+  """
   fourDayForecast: [DayForecast!]!
 }
 
+"""
+Represents one of the five Singapore regions (north, south, east, west, central)
+that the National Environment Agency (NEA) uses to publish 24-hour weather
+forecasts on data.gov.sg.
+"""
 type Region {
+  """
+  Returns the list of Area sub-zones that belong to this region.
+  
+  
+  **Returns:**
+  
+  A read-only list of every Area whose RegionName matches
+  this region. The list is built from the subgraph's static area catalogue and
+  is never null.
+  """
   areas: [Area!]!
+  """
+  Returns the latest NEA 24-hour aggregate forecast for this region, including
+  expected temperature, humidity and wind ranges.
+  
+  
+  **Returns:**
+  
+  A RegionForecast describing the current 24-hour outlook for this
+  region, or null if the upstream NEA service is unreachable or its
+  payload contains no usable forecast period for this region.
+  """
   forecast: RegionForecast
+  """
+  The compass-style identifier of the region (one of NORTH,
+  SOUTH, EAST,
+  WEST, CENTRAL).
+  """
   name: RegionName!
+  """
+  Gets a representative WGS84 latitude (in decimal degrees) for the region's
+  approximate centre point.
+  """
   latitude: Float!
+  """
+  Gets a representative WGS84 longitude (in decimal degrees) for the region's
+  approximate centre point.
+  """
   longitude: Float!
 }
 
+"""
+A snapshot of the National Environment Agency (NEA) 24-hour weather outlook for
+a single Singapore Region, sourced from the data.gov.sg
+/v1/environment/24-hour-weather-forecast endpoint.
+"""
 type RegionForecast {
+  """
+  Short human-readable forecast description for the region (e.g. "Thundery Showers",
+  "Partly Cloudy (Day)"). This is the value pulled from the NEA regions.<name>
+  entry of the first forecast period.
+  """
   forecast: String!
+  "Expected daily low air temperature for the region, in degrees Celsius (°C)."
   temperatureLow: Int!
+  "Expected daily high air temperature for the region, in degrees Celsius (°C)."
   temperatureHigh: Int!
+  """
+  Expected daily low relative humidity for the region, expressed as a percentage
+  (%). Maps to the NEA general.relative_humidity.low field.
+  """
   humidityLow: Int!
+  """
+  Expected daily high relative humidity for the region, expressed as a percentage
+  (%). Maps to the NEA general.relative_humidity.high field.
+  """
   humidityHigh: Int!
+  """
+  Expected wind-speed range for the region as a pre-formatted string in the form
+  "low-high km/h" (e.g. "10-20 km/h"). Returns "N/A" if NEA does not provide
+  a usable value.
+  """
   windSpeed: String!
+  """
+  Expected wind direction for the region as a cardinal/intercardinal label provided
+  by NEA (e.g. "N", "NE", "SSW"). Returns "N/A" if NEA does not provide a value.
+  """
   windDirection: String!
 }
 
+"""
+A live snapshot of an NEA weather observation station in Singapore, combining
+its identity and location with the latest readings from the real-time
+data.gov.sg environment endpoints.
+"""
 type WeatherStation {
+  """
+  The NEA station identifier (e.g. "S109", "S24"). Stable across requests and
+  safe to use as a cache or join key.
+  """
   id: String!
+  """
+  The station's human-readable name as published by NEA (typically the location
+  it is sited at, e.g. "Ang Mo Kio Avenue 5"). Falls back to the station id when
+  NEA does not provide a name.
+  """
   name: String!
+  "The station's WGS84 latitude in decimal degrees."
   latitude: Float!
+  "The station's WGS84 longitude in decimal degrees."
   longitude: Float!
+  """
+  The latest air temperature reading in degrees Celsius (°C), or null if
+  the station does not report air temperature.
+  """
   temperature: Float
+  """
+  The latest relative humidity reading expressed as a percentage (%), or
+  null if the station does not report humidity.
+  """
   humidity: Float
+  """
+  The latest rainfall reading in millimetres (mm) for the most recent NEA
+  reporting interval, or null if the station does not report rainfall.
+  """
   rainfall: Float
+  """
+  The latest wind direction in degrees clockwise from true north (0-359,
+  where 0 means wind blowing from the north), or null if the station does
+  not report wind direction.
+  """
   windDirection: Int
+  """
+  The latest wind speed in knots (kn), or null if the station does not
+  report wind speed.
+  """
   windSpeed: Float
 }
 
+"""
+Identifies one of the five compass-style regions used by Singapore's National
+Environment Agency (NEA) to publish 24-hour weather forecasts on data.gov.sg.
+"""
 enum RegionName {
+  "The northern region of Singapore (e.g. Woodlands, Sembawang, Yishun, Mandai)."
   NORTH
+  "The southern region of Singapore (e.g. Bukit Merah, Sentosa, Marine Parade, City)."
   SOUTH
+  "The eastern region of Singapore (e.g. Changi, Tampines, Bedok, Pasir Ris)."
   EAST
+  "The western region of Singapore (e.g. Jurong East, Jurong West, Tuas, Clementi)."
   WEST
+  "The central region of Singapore (e.g. Toa Payoh, Bishan, Novena, Ang Mo Kio)."
   CENTRAL
 }
 

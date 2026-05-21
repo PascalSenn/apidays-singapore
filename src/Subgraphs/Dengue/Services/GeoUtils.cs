@@ -1,5 +1,14 @@
 namespace Dengue.Services;
 
+/// <summary>
+/// Small helper for mapping a (latitude, longitude) coordinate to the
+/// nearest Singapore planning area name.
+/// </summary>
+/// <remarks>
+/// Uses a hand-maintained table of approximate area centroids and the
+/// great-circle (Haversine) distance. Distances are computed in kilometres
+/// but only their ordering matters for the nearest-neighbour search.
+/// </remarks>
 public static class GeoUtils
 {
     private static readonly (string Name, double Lat, double Lng)[] AreaCentroids =
@@ -52,6 +61,21 @@ public static class GeoUtils
         ("Yishun", 1.4180, 103.8390)
     ];
 
+    /// <summary>
+    /// Finds the Singapore planning area whose approximate centroid is
+    /// closest to the supplied coordinate by great-circle distance.
+    /// </summary>
+    /// <param name="lat">
+    /// Latitude of the point of interest, in decimal degrees (WGS 84).
+    /// </param>
+    /// <param name="lng">
+    /// Longitude of the point of interest, in decimal degrees (WGS 84).
+    /// </param>
+    /// <returns>
+    /// The canonical name of the nearest area (for example <c>"Tampines"</c>).
+    /// This name is the same key used by
+    /// <see cref="DengueDataStore.GetClustersForArea(string)"/>.
+    /// </returns>
     public static string FindNearestArea(double lat, double lng)
     {
         var nearest = AreaCentroids[0];

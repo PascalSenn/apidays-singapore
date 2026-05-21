@@ -20,5 +20,6 @@
         <ProjectReference Include="..\Subgraphs\Education\Education.csproj" />
         <ProjectReference Include="..\Subgraphs\Housing\Housing.csproj" />
         <ProjectReference Include="..\Subgraphs\Demographics\Demographics.csproj" />
+        <ProjectReference Include="..\Subgraphs\Addresses\Addresses.csproj" />
     </ItemGroup>
 </Project>

@@ -2,22 +2,94 @@ schema {
   query: Query
 }
 
+"""
+A Singapore planning area (e.g. "Ang Mo Kio", "Bedok") extended by the Food
+subgraph with the hawker centres located inside it.
+"""
 type Area {
+  """
+  Returns the hawker centres whose coordinates were closest to this area's centroid at index
+  build time.
+  
+  
+  **Returns:**
+  
+  A read-only list of HawkerCentre values for this area. Returns an empty list
+  when no hawker centres were bucketed under Name.
+  """
   hawkerCentres: [HawkerCentre!]!
+  """
+  Canonical area name used as the federation key. Compared by ordinal equality against the
+  centroid table in GeoUtils.
+  """
   name: String!
 }
 
+"""
+Represents a Singapore hawker centre sourced from the National Environment Agency (NEA)
+hawker centres GeoJSON dataset published on data.gov.sg.
+"""
 type HawkerCentre {
+  """
+  Human readable name of the hawker centre as published in the dataset's NAME field
+  (e.g. "Maxwell Food Centre"). May be the string "Unknown" when the upstream
+  dataset omits the value.
+  """
   name: String!
+  """
+  WGS84 latitude in decimal degrees (positive north of the equator). For Singapore this value is
+  typically between roughly 1.20 and 1.47.
+  """
   latitude: Float!
+  """
+  WGS84 longitude in decimal degrees (positive east of the prime meridian). For Singapore this
+  value is typically between roughly 103.6 and 104.1.
+  """
   longitude: Float!
+  """
+  Operational status of the hawker centre as published in the dataset's STATUS field
+  (e.g. "Existing", "Proposed", "Under Construction"). May be the string
+  "Unknown" when the upstream dataset omits the value.
+  """
   status: String!
+  """
+  Number of cooked food stalls hosted at the centre as published in the dataset's
+  NUMBER_OF_COOKED_FOOD_STALLS field. Defaults to 0 when the upstream value is
+  missing or cannot be parsed.
+  """
   cookedFoodStalls: Int!
+  """
+  Optional absolute URL of a representative photo as published in the dataset's PHOTOURL
+  field. null when the upstream dataset does not provide a photo.
+  """
   photoUrl: String
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Reconstructs an Area reference from its key so that other subgraphs in the
+  federation can request hawker centres for the area.
+  
+  
+  **Returns:**
+  
+  A new Area wrapping name. Always non-null because the
+  lookup performs no validation; downstream resolvers simply return an empty list when the
+  name does not match any indexed hawker centres.
+  """
+  areaByName("""
+  The canonical area name used as the federation key. Must match one of the centroid names
+  listed in GeoUtils (e.g. "Ang Mo Kio", "Bedok").
+  """ name: String!): Area @lookup @internal
+  """
+  Returns every hawker centre known to the subgraph, with no filtering or pagination applied.
+  
+  
+  **Returns:**
+  
+  A read-only list of HawkerCentre values. The list is empty when the upstream
+  download failed and no cached dataset is present on disk.
+  """
   allHawkerCentres: [HawkerCentre!]!
 }
 

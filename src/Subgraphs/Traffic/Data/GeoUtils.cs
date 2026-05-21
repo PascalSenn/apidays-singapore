@@ -1,9 +1,26 @@
 namespace Traffic.Data;
 
+/// <summary>
+/// Geographic helpers shared by the Traffic subgraph's services. Holds the
+/// catalogue of Singapore planning-area centroids and the math used to
+/// snap arbitrary WGS84 points to a planning area or to count points
+/// inside a radius.
+/// </summary>
 public static class GeoUtils
 {
+    /// <summary>
+    /// Mean Earth radius in metres, used by the haversine formula. Picked
+    /// for distance calculations of a few kilometres; precision is more
+    /// than enough at planning-area scale.
+    /// </summary>
     private const double EarthRadiusMeters = 6_371_000.0;
 
+    /// <summary>
+    /// Canonical list of Singapore planning-area centroids, used to
+    /// associate arbitrary WGS84 points with a planning area by
+    /// nearest-centroid match. Coordinates are approximate, sufficient for
+    /// the demo's nearest-area heuristic.
+    /// </summary>
     public static readonly IReadOnlyList<(string Name, double Lat, double Lng)> AreaCentroids =
     [
         ("Ang Mo Kio", 1.3750, 103.8500),
@@ -54,9 +71,37 @@ public static class GeoUtils
         ("Yishun", 1.4180, 103.8390),
     ];
 
+    /// <summary>
+    /// Case-insensitive lookup from area name to its centroid coordinates,
+    /// derived from <see cref="AreaCentroids"/>.
+    /// </summary>
     private static readonly Dictionary<string, (double Lat, double Lng)> _centroidLookup =
         AreaCentroids.ToDictionary(a => a.Name, a => (a.Lat, a.Lng), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Computes the great-circle distance between two WGS84 points using
+    /// the haversine formula.
+    /// </summary>
+    /// <param name="lat1">
+    /// Latitude of point A, WGS84 decimal degrees north.
+    /// </param>
+    /// <param name="lng1">
+    /// Longitude of point A, WGS84 decimal degrees east.
+    /// </param>
+    /// <param name="lat2">
+    /// Latitude of point B, WGS84 decimal degrees north.
+    /// </param>
+    /// <param name="lng2">
+    /// Longitude of point B, WGS84 decimal degrees east.
+    /// </param>
+    /// <returns>
+    /// Surface distance between the two points in metres.
+    /// </returns>
+    /// <example>
+    /// <code>
+    /// var metres = GeoUtils.Haversine(1.2932, 103.8523, 1.3043, 103.8322);
+    /// </code>
+    /// </example>
     public static double Haversine(double lat1, double lng1, double lat2, double lng2)
     {
         var dLat = ToRadians(lat2 - lat1);
@@ -68,6 +113,21 @@ public static class GeoUtils
         return EarthRadiusMeters * c;
     }
 
+    /// <summary>
+    /// Returns the name of the planning area in <see cref="AreaCentroids"/>
+    /// whose centroid is closest to the supplied point. Cheap O(n) scan;
+    /// the centroid list is small enough that an index is not warranted.
+    /// </summary>
+    /// <param name="lat">
+    /// Latitude of the query point, WGS84 decimal degrees north.
+    /// </param>
+    /// <param name="lng">
+    /// Longitude of the query point, WGS84 decimal degrees east.
+    /// </param>
+    /// <returns>
+    /// The name of the nearest planning area. Always returns a value
+    /// because <see cref="AreaCentroids"/> is non-empty.
+    /// </returns>
     public static string FindNearestArea(double lat, double lng)
     {
         var bestName = AreaCentroids[0].Name;
@@ -86,6 +146,25 @@ public static class GeoUtils
         return bestName;
     }
 
+    /// <summary>
+    /// Tries to fetch the centroid for a named planning area.
+    /// </summary>
+    /// <param name="areaName">
+    /// Planning area name as registered in <see cref="AreaCentroids"/>.
+    /// Matched case-insensitively.
+    /// </param>
+    /// <param name="lat">
+    /// On success, the centroid latitude in WGS84 decimal degrees north.
+    /// Set to <c>0</c> when no match is found.
+    /// </param>
+    /// <param name="lng">
+    /// On success, the centroid longitude in WGS84 decimal degrees east.
+    /// Set to <c>0</c> when no match is found.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> when <paramref name="areaName"/> matches a
+    /// known planning area; otherwise <see langword="false"/>.
+    /// </returns>
     public static bool TryGetCentroid(string areaName, out double lat, out double lng)
     {
         if (_centroidLookup.TryGetValue(areaName, out var centroid))
@@ -100,6 +179,28 @@ public static class GeoUtils
         return false;
     }
 
+    /// <summary>
+    /// Counts how many of the supplied points fall within a radius around
+    /// a centre point, using <see cref="Haversine(double, double, double, double)"/>
+    /// for distance.
+    /// </summary>
+    /// <param name="points">
+    /// Latitude/longitude tuples in WGS84 decimal degrees.
+    /// </param>
+    /// <param name="centerLat">
+    /// Centre latitude, WGS84 decimal degrees north.
+    /// </param>
+    /// <param name="centerLng">
+    /// Centre longitude, WGS84 decimal degrees east.
+    /// </param>
+    /// <param name="radiusMeters">
+    /// Radius around the centre to count inside, in metres. Inclusive at
+    /// the boundary.
+    /// </param>
+    /// <returns>
+    /// Number of points whose haversine distance to the centre is at most
+    /// <paramref name="radiusMeters"/>.
+    /// </returns>
     public static int CountPointsWithinRadius(
         IReadOnlyList<(double Lat, double Lng)> points,
         double centerLat,
@@ -119,5 +220,10 @@ public static class GeoUtils
         return count;
     }
 
+    /// <summary>
+    /// Converts an angle in degrees to radians.
+    /// </summary>
+    /// <param name="degrees">Angle in degrees.</param>
+    /// <returns>The same angle expressed in radians.</returns>
     private static double ToRadians(double degrees) => degrees * (Math.PI / 180.0);
 }

@@ -1,5 +1,21 @@
 namespace Food.Services;
 
+/// <summary>
+/// Lightweight geographic helpers used to bucket hawker centres into Singapore planning areas.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The class is backed by a hard-coded table of approximate centroid coordinates for the 46
+/// Singapore planning areas (Ang Mo Kio through Yishun). The table is intentionally embedded as a
+/// constant so that index construction in <see cref="FoodDataStore"/> does not require any
+/// additional dataset or external service.
+/// </para>
+/// <para>
+/// Distances are computed with the haversine formula assuming a spherical Earth of radius 6371
+/// km. This is more than precise enough for the purpose of bucketing points within Singapore where
+/// curvature error is negligible.
+/// </para>
+/// </remarks>
 public static class GeoUtils
 {
     private static readonly (string Name, double Lat, double Lng)[] AreaCentroids =
@@ -52,6 +68,26 @@ public static class GeoUtils
         ("Yishun", 1.4180, 103.8390)
     ];
 
+    /// <summary>
+    /// Finds the Singapore planning area whose centroid is closest to the supplied coordinates.
+    /// </summary>
+    /// <remarks>
+    /// Iterates the centroid table once, computing the haversine great-circle distance to each
+    /// candidate and tracking the minimum. Used by <see cref="FoodDataStore"/> at index build
+    /// time to bucket every hawker centre into an area.
+    /// </remarks>
+    /// <param name="lat">
+    /// WGS84 latitude in decimal degrees (positive north of the equator). Typically between
+    /// roughly <c>1.20</c> and <c>1.47</c> for Singapore coordinates.
+    /// </param>
+    /// <param name="lng">
+    /// WGS84 longitude in decimal degrees (positive east of the prime meridian). Typically
+    /// between roughly <c>103.6</c> and <c>104.1</c> for Singapore coordinates.
+    /// </param>
+    /// <returns>
+    /// The canonical name of the nearest planning area (e.g. <c>"Ang Mo Kio"</c>). Always returns
+    /// a non-null, non-empty string because the centroid table is non-empty.
+    /// </returns>
     public static string FindNearestArea(double lat, double lng)
     {
         var nearest = AreaCentroids[0];

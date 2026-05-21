@@ -2,31 +2,159 @@ schema {
   query: Query
 }
 
+"""
+Federated entity representing one of Singapore's planning areas
+(URA-style subdivisions such as "Bedok" or "Jurong East").
+The Traffic subgraph contributes traffic camera, MRT station and taxi
+availability fields to the shared Area type. The list of
+recognised area names lives in
+AreaCentroids.
+"""
 type Area {
+  """
+  Resolves the traffic cameras that fall inside this planning area by
+  finding, for each camera, the nearest centroid in
+  AreaCentroids and keeping the ones that
+  snap to Name.
+  
+  
+  **Returns:**
+  
+  Cameras assigned to this area by the nearest-centroid heuristic.
+  May be empty for areas that have no LTA cameras (e.g. offshore
+  islands).
+  """
   trafficCameras: [TrafficCamera!]!
+  """
+  Counts the taxis currently reporting available within a fixed radius
+  of this area's centroid, using the data.gov.sg
+  taxi-availability GeoJSON feed.
+  
+  
+  **Returns:**
+  
+  Number of free taxis within the configured radius of the centroid,
+  or 0 if this Name is not a known planning
+  area.
+  """
   availableTaxis: Int!
+  """
+  Returns the MRT and LRT stations curated for this planning area in
+  MrtStationData.
+  
+  
+  **Returns:**
+  
+  All stations registered against this area, or an empty list when
+  the area has none.
+  """
   mrtStations: [MrtStation!]!
+  """
+  Canonical area name, case-insensitive on lookup but rendered exactly as
+  stored in AreaCentroids.
+  """
   name: String!
 }
 
+"""
+A Mass Rapid Transit (MRT) or Light Rail Transit (LRT) station served by
+SMRT or SBS Transit. The Traffic subgraph carries a curated subset of
+stations grouped by planning area so each Area can list its
+nearby rail access points.
+"""
 type MrtStation {
+  """
+  Short station name as commonly displayed, e.g. "Raffles Place" or
+  "Changi Airport". Not prefixed with the line code.
+  """
   name: String!
+  "WGS84 decimal degrees north for the station's primary entrance."
   latitude: Float!
+  "WGS84 decimal degrees east for the station's primary entrance."
   longitude: Float!
+  """
+  Number of street-level exits at the station, used as a rough proxy for
+  station size in the GraphQL surface.
+  """
   exitCount: Int!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Federation lookup for an Area entity. Marked
+  [Internal] so it is reachable only through the Fusion gateway
+  during entity resolution and stays out of the public subgraph
+  schema.
+  
+  
+  **Returns:**
+  
+  An Area stub carrying just the supplied name. Field
+  resolvers on Area hydrate cameras, MRT stations and
+  taxi counts lazily through TrafficApiClient
+  and TaxiApiClient.
+  """
+  areaByName("""
+  Singapore planning area name as exposed on Name,
+  e.g. "Tampines" or "City".
+  """ name: String!): Area @lookup @internal
+  """
+  Returns every active traffic camera island-wide, refreshed from the
+  data.gov.sg traffic-images dataset and cached in memory for a
+  short window to avoid hammering the upstream API.
+  
+  
+  **Returns:**
+  
+  All cameras the most recent poll returned, in arbitrary order. The
+  list is empty if the upstream call fails.
+  """
   trafficCameras: [TrafficCamera!]!
+  """
+  Returns the count of taxis currently reporting availability anywhere
+  in Singapore, taken from the data.gov.sg taxi-availability
+  GeoJSON feed.
+  
+  
+  **Returns:**
+  
+  Number of available taxis recorded by the most recent poll, or
+  0 if the upstream call fails.
+  """
   totalAvailableTaxis: Int!
 }
 
+"""
+A single road traffic camera operated by the Land Transport Authority and
+published through the data.gov.sg traffic-images dataset. Each
+camera contributes one still image refreshed roughly every minute.
+"""
 type TrafficCamera {
+  """
+  LTA-assigned camera identifier matching the camera_id field on
+  data.gov.sg. Stable across polls and unique island-wide.
+  """
   cameraId: String!
+  """
+  WGS84 decimal degrees north for the camera's installation point, taken
+  from the location.latitude field of the source payload.
+  """
   latitude: Float!
+  """
+  WGS84 decimal degrees east for the camera, taken from the
+  location.longitude field of the source payload.
+  """
   longitude: Float!
+  """
+  Absolute URL to the latest JPEG snapshot the camera produced. The URL is
+  stable for one snapshot only — the next poll returns a new URL.
+  """
   imageUrl: String!
+  """
+  Capture time of the snapshot, in the time zone supplied by data.gov.sg
+  (Singapore time, +08:00). Used by callers to decide whether the
+  image is fresh enough to display.
+  """
   timestamp: DateTime!
 }
 

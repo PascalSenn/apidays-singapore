@@ -2,38 +2,182 @@ schema {
   query: Query
 }
 
+"""
+Federated reference to a Singapore address. The Housing subgraph only
+carries the opaque Id — every other field on this type is
+resolved by the Addresses subgraph through the shared Fusion entity.
+"""
+type Address {
+  """
+  Opaque, deterministic identifier produced by encoding the HDB resale
+  transaction's block + street_name. The Addresses subgraph
+  decodes the id to recover those fragments and derive the postal sector,
+  district, and a realistic location.
+  """
+  id: String!
+}
+
+"""
+Federated area entity contributed by the Housing subgraph. Carries the
+HDB-resale view of a Singapore town/area: a precomputed
+ResaleSummary and the most recent
+ResaleTransaction rows from the data.gov.sg HDB Resale Flat
+Prices dataset.
+"""
 type Area {
+  """
+  Resolves the aggregate ResaleSummary for this area.
+  
+  
+  **Returns:**
+  
+  A ResaleSummary when at least one transaction exists for
+  Name, otherwise null.
+  """
   resaleSummary: ResaleSummary
-  recentTransactions(limit: Int! = 10): [ResaleTransaction!]!
+  """
+  Returns the most recent resale transactions for this area, ordered by
+  month descending.
+  
+  
+  **Returns:**
+  
+  Up to limit ResaleTransaction records,
+  or an empty list if the area has no transactions in the loaded
+  dataset.
+  """
+  recentTransactions(
+    "Maximum number of transactions to return. Defaults to 10."
+    limit: Int! = 10
+  ): [ResaleTransaction!]!
+  """
+  Canonical area name keying the subgraph's in-memory store. Derived from
+  the dataset's town field via the
+  HousingDataStore town-to-area mapping (e.g.
+  "CENTRAL AREA" becomes "City", "KALLANG/WHAMPOA"
+  becomes "Kallang").
+  """
   name: String!
 }
 
+"""
+Inclusive minimum and maximum resale_price values observed for a
+town/area in the data.gov.sg HDB Resale Flat Prices dataset. Both values
+are quoted in Singapore dollars.
+"""
 type PriceRange {
+  "Lowest resale_price recorded in the area."
   min: Float!
+  "Highest resale_price recorded in the area."
   max: Float!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Fusion entity resolver for Address. Receives the opaque
+  id and reconstructs the minimal entity record — every other Address
+  field is owned by the Addresses subgraph.
+  """
+  addressById("""
+  The opaque address id encoded by
+  Encode.
+  """ id: String!): Address @lookup @internal
+  """
+  Federation entity lookup for Area. Marked internal so
+  the field is reserved for inter-subgraph resolution and is not part of
+  the public client-facing schema.
+  
+  
+  **Returns:**
+  
+  An Area reference carrying only name;
+  summary and transaction fields are resolved on demand by
+  GetResaleSummary and
+  GetRecentTransactions.
+  """
+  areaByName("""
+  Canonical Singapore town/area name (e.g. "Bishan", "Kallang",
+  "City"). Matches the values produced by the
+  town-to-area mapping in HousingDataStore.
+  """ name: String!): Area @lookup @internal
 }
 
+"""
+Aggregate statistics computed over all ResaleTransaction
+records the Housing subgraph holds for a single HDB town/area, derived from
+the data.gov.sg HDB Resale Flat Prices dataset.
+"""
 type ResaleSummary {
+  """
+  Median of every resale_price value in the area, in Singapore dollars.
+  Robust against outliers and preferred for headline comparisons.
+  """
   medianPrice: Float!
+  """
+  Arithmetic mean of every resale_price value in the area, in Singapore
+  dollars.
+  """
   averagePrice: Float!
+  """
+  Number of transactions that contributed to the summary. Equal to the
+  number of resale_price rows kept after the
+  HousingDataStore month filter is applied.
+  """
   transactionCount: Int!
+  """
+  Mean of the per-transaction resale_price / floor_area_sqm
+  ratios, expressed in Singapore dollars per square metre. Note this is the
+  average of ratios, not the ratio of averages.
+  """
   averagePricePerSqm: Float!
+  """
+  Modal value of flat_type (e.g. "4 ROOM") across the area.
+  Ties are broken by the first value encountered.
+  """
   mostCommonFlatType: String!
+  """
+  Minimum and maximum resale_price observed in the area. See
+  PriceRange.
+  """
   priceRange: PriceRange!
 }
 
+"""
+A single HDB resale flat transaction as published by HDB Resale Flat
+Prices dataset. The dataset is keyed by month and includes one record per
+completed resale conveyance.
+"""
 type ResaleTransaction {
+  """
+  Transaction month in YYYY-MM form (e.g. "2025-04"). Reflects
+  the month the conveyance was completed, not when the listing was created.
+  """
   month: String!
+  """
+  HDB flat type code (e.g. "3 ROOM", "4 ROOM", "EXECUTIVE").
+  Includes both flat and maisonette variants.
+  """
   flatType: String!
-  block: String!
-  streetName: String!
+  """
+  Federated Address reference for the transacted flat. The
+  Housing subgraph supplies only the entity id encoded from the dataset's
+  block + street_name columns; richer fields come from the
+  Addresses subgraph.
+  """
+  address: Address!
+  """
+  Three-storey window the flat sits in (e.g. "04 TO 06"). HDB
+  anonymises exact floors for privacy.
+  """
   storeyRange: String!
+  "Interior floor area in square metres."
   floorAreaSqm: Float!
+  "Recorded resale price in Singapore dollars."
   resalePrice: Float!
+  """
+  Remaining lease at the date of resale, expressed as a free-text duration
+  (e.g. "61 years 02 months").
+  """
   remainingLease: String!
 }
 

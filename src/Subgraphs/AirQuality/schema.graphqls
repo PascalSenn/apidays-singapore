@@ -2,51 +2,237 @@ schema {
   query: Query
 }
 
+"""
+A composite air-quality snapshot for a single NEA reporting region,
+combining the latest PM2.5, PSI (24-hour) and UV-index figures published by
+data.gov.sg.
+"""
 type AirQualityReading {
+  """
+  One-hour mean PM2.5 concentration for the region, in micrograms per
+  cubic metre (μg/m³). Sourced from readings.pm25_one_hourly in
+  the data.gov.sg PM2.5 dataset.
+  """
   pm25: Int!
+  """
+  The 24-hour Pollutant Standards Index (PSI) for the region. PSI is
+  dimensionless; values are interpreted via HazardLevel.
+  Sourced from readings.psi_twenty_four_hourly in the data.gov.sg
+  PSI dataset.
+  """
   psiTwentyFourHourly: Int!
+  """
+  The ozone (O3) PSI sub-index for the region. Dimensionless. Sourced
+  from readings.o3_sub_index in the data.gov.sg PSI dataset.
+  """
   o3SubIndex: Int!
+  """
+  The PM10 PSI sub-index for the region. Dimensionless. Sourced from
+  readings.pm10_sub_index in the data.gov.sg PSI dataset.
+  """
   pm10SubIndex: Int!
+  """
+  The carbon monoxide (CO) PSI sub-index for the region. Dimensionless.
+  Sourced from readings.co_sub_index in the data.gov.sg PSI
+  dataset.
+  """
   coSubIndex: Int!
+  """
+  The sulfur dioxide (SO2) PSI sub-index for the region. Dimensionless.
+  Sourced from readings.so2_sub_index in the data.gov.sg PSI
+  dataset.
+  """
   so2SubIndex: Int!
+  """
+  The nitrogen dioxide (NO2) one-hour-max sub-index for the region.
+  Dimensionless. Sourced from readings.no2_one_hour_max in the
+  data.gov.sg PSI dataset.
+  """
   no2SubIndex: Int!
+  """
+  The PM2.5 PSI sub-index for the region. Dimensionless. Sourced from
+  readings.pm25_sub_index in the data.gov.sg PSI dataset.
+  """
   pm25SubIndex: Int!
+  """
+  The island-wide UV index at the time of the snapshot. Dimensionless,
+  typically 0-11+. Sourced from the latest entry in items[].index[]
+  of the data.gov.sg UV-index dataset.
+  """
   uvValue: Int!
+  """
+  The categorical hazard bucket derived from
+  PsiTwentyFourHourly using the NEA PSI bands. See
+  HazardLevel for thresholds.
+  """
   hazardLevel: HazardLevel!
+  """
+  The pollutant whose PSI sub-index is currently highest, and therefore
+  the dominant driver of overall air quality for the region.
+  """
   dominantPollutant: String!
+  """
+  A convenience flag indicating whether outdoor activity is broadly
+  considered safe given the current 24-hour PSI and UV reading. Returns
+  true when PSI is below 100 (Good or Moderate) and
+  the UV index is below 8 (below the Very High band).
+  """
   outdoorActivitySafe: Boolean!
 }
 
 type Query {
-  regionByName(name: RegionName!): Region @lookup @internal
+  """
+  Federation lookup that materialises a Region from its
+  RegionName key. Marked [Internal] so it is
+  available to the Fusion gateway for entity resolution but is not
+  exposed on the public schema.
+  
+  
+  **Returns:**
+  
+  A non-null Region with the supplied name.
+  The signature is nullable to match the federation lookup contract,
+  but in practice this overload never returns null.
+  """
+  regionByName(
+    "The cardinal NEA region identifier (see RegionName)."
+    name: RegionName!
+  ): Region @lookup @internal
+  """
+  Returns the latest island-wide UV-index reading published by NEA via
+  data.gov.sg.
+  
+  
+  **Returns:**
+  
+  The most recent UvIndex, or null when
+  no reading is currently available. The UV value is dimensionless and
+  typically ranges from 0 to 11+.
+  """
   uvIndex: UvIndex
 }
 
+"""
+A federated GraphQL entity representing one of the five cardinal NEA
+reporting regions of Singapore (NORTH, SOUTH, EAST, WEST, CENTRAL).
+"""
 type Region {
+  """
+  Resolves the latest composite air-quality reading (PM2.5, 24-hour PSI
+  and per-pollutant sub-indices, plus the island-wide UV value) for this
+  region.
+  
+  
+  **Returns:**
+  
+  The latest AirQualityReading for this region, or
+  null if no data is currently available.
+  """
   airQuality: AirQualityReading
+  """
+  Resolves the most recent UV-index reading. NEA reports UV island-wide
+  rather than per region, so the same value is exposed on every
+  Region.
+  
+  
+  **Returns:**
+  
+  The latest UvIndex, or null if no
+  reading is available.
+  """
   uvIndex: UvIndex
+  "The cardinal region identifier. See RegionName."
   name: RegionName!
 }
 
+"""
+A point-in-time UV-index reading for Singapore as published by the National
+Environment Agency (NEA) via the data.gov.sg
+/v1/environment/uv-index endpoint.
+"""
 type UvIndex {
+  """
+  The UV index value as an integer (dimensionless, 0-11+). Sourced from the
+  value field of the latest index entry in the NEA UV-index
+  dataset.
+  """
   value: Int!
+  """
+  The UTC timestamp at which NEA recorded the reading. Sourced from the
+  timestamp field of the same UV-index entry.
+  """
   timestamp: DateTime!
+  """
+  A human-readable descriptor of UV intensity derived from
+  Value: Low (0-2), Moderate (3-5),
+  High (6-7), Very High (8-10), Extreme (11+).
+  """
   descriptor: String!
 }
 
+"""
+Categorical hazard buckets derived from the 24-hour Pollutant Standards
+Index (PSI) published by the Singapore National Environment Agency (NEA).
+"""
 enum HazardLevel {
+  """
+  PSI is 50 or lower. Air quality is considered safe for everyone,
+  including sensitive groups.
+  """
   GOOD
+  """
+  PSI is between 51 and 100 inclusive. Air quality is acceptable, though
+  unusually sensitive individuals may experience minor effects.
+  """
   MODERATE
+  """
+  PSI is between 101 and 200 inclusive. Members of sensitive groups
+  (children, the elderly, those with respiratory conditions) may
+  experience health effects.
+  """
   UNHEALTHY
+  """
+  PSI is between 201 and 300 inclusive. Health warnings of emergency
+  conditions; the entire population is more likely to be affected.
+  """
   VERY_UNHEALTHY
+  """
+  PSI is greater than 300. Health alert: everyone may experience more
+  serious health effects and outdoor exertion should be avoided.
+  """
   HAZARDOUS
 }
 
+"""
+Enumerates the cardinal regions used by the Singapore National Environment
+Agency (NEA) to bucket environmental readings such as PM2.5 and PSI.
+"""
 enum RegionName {
+  """
+  The northern NEA reporting region of Singapore. Corresponds to the
+  north key in the data.gov.sg environment payloads.
+  """
   NORTH
+  """
+  The southern NEA reporting region of Singapore. Corresponds to the
+  south key in the data.gov.sg environment payloads.
+  """
   SOUTH
+  """
+  The eastern NEA reporting region of Singapore. Corresponds to the
+  east key in the data.gov.sg environment payloads.
+  """
   EAST
+  """
+  The western NEA reporting region of Singapore. Corresponds to the
+  west key in the data.gov.sg environment payloads.
+  """
   WEST
+  """
+  The central NEA reporting region of Singapore. Corresponds to the
+  central key in the data.gov.sg environment payloads and is used
+  as the default fallback when a region cannot be resolved.
+  """
   CENTRAL
 }
 

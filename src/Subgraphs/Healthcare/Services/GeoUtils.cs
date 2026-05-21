@@ -1,5 +1,15 @@
 namespace Healthcare.Services;
 
+/// <summary>
+/// Geospatial helpers used by the Healthcare subgraph to bucket
+/// MOH-licensed clinics into Singapore planning areas.
+/// </summary>
+/// <remarks>
+/// Areas are represented by a hard-coded table of approximate centroid
+/// coordinates (WGS84 decimal degrees) covering Singapore's planning areas
+/// and outlying islands. A clinic is assigned to the area whose centroid is
+/// closest by great-circle (haversine) distance.
+/// </remarks>
 public static class GeoUtils
 {
     private static readonly (string Name, double Lat, double Lng)[] AreaCentroids =
@@ -52,6 +62,33 @@ public static class GeoUtils
         ("Yishun", 1.4180, 103.8390)
     ];
 
+    /// <summary>
+    /// Returns the name of the Singapore planning area whose centroid is
+    /// closest to the supplied coordinates by great-circle distance.
+    /// </summary>
+    /// <remarks>
+    /// The lookup is a linear scan over the area centroid table; this is
+    /// adequate because the table has well under a hundred entries and the
+    /// method is called once per clinic during index construction.
+    /// </remarks>
+    /// <param name="lat">
+    /// Latitude of the point to classify, in WGS84 decimal degrees
+    /// (north-positive).
+    /// </param>
+    /// <param name="lng">
+    /// Longitude of the point to classify, in WGS84 decimal degrees
+    /// (east-positive).
+    /// </param>
+    /// <returns>
+    /// The name of the nearest planning area (e.g. <c>"Tampines"</c>,
+    /// <c>"Bukit Merah"</c>). The lookup always returns a non-null name
+    /// because the centroid table is non-empty.
+    /// </returns>
+    /// <example>
+    /// <code>
+    /// var area = GeoUtils.FindNearestArea(1.3521, 103.8198); // -&gt; "Toa Payoh" or similar nearby area
+    /// </code>
+    /// </example>
     public static string FindNearestArea(double lat, double lng)
     {
         var nearest = AreaCentroids[0];

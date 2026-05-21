@@ -1,5 +1,19 @@
 namespace Parking.Data;
 
+/// <summary>
+/// Converts coordinates from SVY21 (Singapore's national projected
+/// coordinate system) to WGS84 geographic coordinates. The HDB carpark
+/// directory CSV from data.gov.sg ships its <c>x_coord</c> / <c>y_coord</c>
+/// fields in SVY21 metres, which must be reprojected before they can be
+/// exposed as latitude / longitude.
+/// </summary>
+/// <remarks>
+/// Implements the standard Transverse Mercator inverse projection using the
+/// WGS84 ellipsoid and SVY21's published origin, false offsets, and unit
+/// scale factor (see SLA's <i>SVY21 Projection Parameters</i>). The series
+/// expansion is good to sub-millimetre accuracy across Singapore — far
+/// better than the precision of the source coordinates.
+/// </remarks>
 public static class Svy21
 {
     // WGS84 ellipsoid parameters
@@ -26,6 +40,22 @@ public static class Svy21
     private static readonly double _originLonRad = OriginLonDeg * Math.PI / 180;
     private static readonly double _m0 = CalcM(_originLatRad);
 
+    /// <summary>
+    /// Inverse-projects an SVY21 (northing, easting) pair into WGS84
+    /// (latitude, longitude). Use this on the <c>y_coord</c> / <c>x_coord</c>
+    /// columns of the HDB carpark directory CSV to obtain coordinates
+    /// suitable for <see cref="Types.Carpark.Latitude"/> /
+    /// <see cref="Types.Carpark.Longitude"/>.
+    /// </summary>
+    /// <param name="northing">
+    /// SVY21 northing in metres (the dataset's <c>y_coord</c> column).
+    /// </param>
+    /// <param name="easting">
+    /// SVY21 easting in metres (the dataset's <c>x_coord</c> column).
+    /// </param>
+    /// <returns>
+    /// A tuple of <c>Lat</c> and <c>Lng</c> in WGS84 decimal degrees.
+    /// </returns>
     public static (double Lat, double Lng) ToWgs84(double northing, double easting)
     {
         var y = northing - FalseNorthing;

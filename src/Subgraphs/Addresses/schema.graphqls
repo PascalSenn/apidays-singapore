@@ -1,0 +1,135 @@
+schema {
+  query: Query
+}
+
+"""
+A structured Singapore address. The entity is owned by the Addresses subgraph
+and federated into other subgraphs via the Id key — any subgraph that
+returns an Address only has to populate Id; the gateway
+will fetch the remaining fields from this subgraph through the
+String) lookup.
+"""
+type Address {
+  """
+  The first line of the postal address — typically the block number followed
+  by the street (e.g. "Block 123 Ang Mo Kio Avenue 6"). Falls back to
+  the street alone when no block is known.
+  """
+  line1: String!
+  """
+  Optional secondary line — currently reserved for unit / floor information
+  (e.g. "#04-12"). Returns null when not applicable.
+  """
+  line2: String
+  """
+  HDB / building block identifier when the address is part of a public
+  housing estate or numbered development (e.g. "123", "4A").
+  """
+  block: String
+  """
+  Optional building or development name (e.g. "The Shoppes at Marina Bay Sands",
+  "Tampines Mall"). Returns null for residential or unnamed addresses.
+  """
+  buildingName: String
+  "The street name component (e.g. \"Ang Mo Kio Avenue 6\")."
+  streetName: String!
+  """
+  Singapore 6-digit postal code (e.g. "560123"). May be an empty
+  string when the source data did not supply one.
+  """
+  postalCode: String!
+  """
+  Singapore planning district / town derived from the postal sector
+  (first two digits of the postal code) or, when missing, from the
+  coordinates' nearest area centroid (e.g. "Ang Mo Kio").
+  """
+  district: String!
+  """
+  Country, always "Singapore" for this subgraph — provided so clients
+  can render fully-qualified international-style addresses without special casing.
+  """
+  country: String!
+  """
+  Full single-line postal representation suitable for display, e.g.
+  "Block 123 Ang Mo Kio Avenue 6, Singapore 560123".
+  """
+  formatted: String!
+  """
+  Geographic point for the address in WGS84. Coordinates are either the
+  caller-supplied lat/lng (when the source subgraph had them) or derived
+  from the postal sector centroid with a deterministic per-id jitter so
+  distinct addresses inside the same sector spread realistically.
+  """
+  location: Location!
+  """
+  Opaque, deterministic identifier for the address. Two addresses with identical
+  normalised components produce the same Id.
+  """
+  id: String!
+}
+
+"""
+A geographic point in the WGS84 coordinate reference system, optionally
+rendered as a human-readable decimal-degree string.
+"""
+type Location {
+  """
+  WGS84 latitude in decimal degrees. Positive values are north of the equator.
+  All addresses served by this subgraph are in Singapore, so values lie
+  approximately in the range 1.16 to 1.47.
+  """
+  latitude: Float!
+  """
+  WGS84 longitude in decimal degrees. Positive values are east of the prime
+  meridian. For Singapore the range is approximately 103.6 to 104.05.
+  """
+  longitude: Float!
+  """
+  The coordinates as a single human-readable string in the form
+  "1.350000, 103.849000" (six decimal places, comma-separated).
+  """
+  formatted: String!
+}
+
+type Query {
+  """
+  Fusion entity lookup for Address. Constructs an Address
+  from its id — the actual field data is resolved lazily by the
+  AddressResolver when individual fields are requested.
+  """
+  addressById("""
+  An opaque address id produced by
+  Encode.
+  """ id: String!): Address @lookup @internal
+  """
+  Returns the enriched view of an address given its opaque id. Always
+  succeeds — unknown or malformed ids fall back to a sensible
+  central-Singapore placeholder so clients never see null from
+  this entry point.
+  """
+  resolveAddress("The address id to resolve." id: String!): Address!
+  """
+  Encodes an ad-hoc address into a stable id without persisting anything.
+  Useful for clients that want to test how the subgraph will enrich a
+  hypothetical address before pulling it through a real source subgraph.
+  """
+  encodeAddress(
+    "Street component, e.g. \"Orchard Road\"."
+    streetName: String!
+    "Optional block identifier."
+    block: String
+    "Optional named building."
+    buildingName: String
+    "Optional 6-digit postal code."
+    postalCode: String
+  ): Address!
+}
+
+directive @internal on OBJECT | FIELD_DEFINITION
+
+"""
+The @lookup directive is used within a source schema to specify output fields
+that can be used by the distributed GraphQL executor to resolve an entity by
+a stable key.
+"""
+directive @lookup on FIELD_DEFINITION

@@ -5,6 +5,32 @@ using Demographics.Types;
 
 namespace Demographics.Services;
 
+/// <summary>
+/// Loads, caches and serves the SingStat planning-area resident population
+/// dataset published on data.gov.sg under dataset
+/// <c>d_e7ae90176a68945837ad67892b898466</c> (<c>Resident Population by
+/// Planning Area, Ethnic Group and Sex</c>).
+/// </summary>
+/// <remarks>
+/// <para>
+/// On first use the store reads a previously written cache from
+/// <c>Data/cache/population.json</c> if present. If the cache file is
+/// missing it asks the data.gov.sg poll-download endpoint for a signed
+/// URL, downloads the CSV, parses the planning-area aggregate rows
+/// (subzone <c>Total</c> rows only) and writes the result back to the
+/// cache file for subsequent process starts.
+/// </para>
+/// <para>
+/// The store is registered as a singleton, so the in-memory dictionary is
+/// shared across all GraphQL requests for the lifetime of the process. The
+/// dictionary is populated lazily on the first call to
+/// <see cref="GetPopulation(string)"/> or <see cref="GetTotalPopulation"/>.
+/// </para>
+/// <para>
+/// All resident counts are headcounts of Singapore citizens and permanent
+/// residents combined; foreign workforce is excluded.
+/// </para>
+/// </remarks>
 public sealed class DemographicsDataStore
 {
     private const string DatasetId = "d_e7ae90176a68945837ad67892b898466";
@@ -24,11 +50,39 @@ public sealed class DemographicsDataStore
     private readonly HttpClient _httpClient;
     private Dictionary<string, Population>? _populationByArea;
 
+    /// <summary>
+    /// Creates a new <see cref="DemographicsDataStore"/>.
+    /// </summary>
+    /// <param name="httpClient">
+    /// The typed <see cref="HttpClient"/> used to call the data.gov.sg
+    /// poll-download endpoint and to fetch the signed CSV URL. Lifetime is
+    /// managed by <c>IHttpClientFactory</c>.
+    /// </param>
     public DemographicsDataStore(HttpClient httpClient)
     {
         _httpClient = httpClient;
     }
 
+    /// <summary>
+    /// Retrieves the resident <see cref="Population"/> breakdown for a
+    /// single planning area by name.
+    /// </summary>
+    /// <remarks>
+    /// On the first invocation this triggers a one-off load of the
+    /// underlying SingStat dataset (cache file first, falling back to the
+    /// data.gov.sg poll-download endpoint). Subsequent calls are served
+    /// from an in-memory dictionary. Name matching is
+    /// case-insensitive.
+    /// </remarks>
+    /// <param name="areaName">
+    /// The planning-area name, matched case-insensitively against the
+    /// title-cased planning-area names from SingStat. The synthetic
+    /// <c>City</c> aggregate is also accepted.
+    /// </param>
+    /// <returns>
+    /// The <see cref="Population"/> for the named area, or <c>null</c> if
+    /// no SingStat row matched.
+    /// </returns>
     public Population? GetPopulation(string areaName)
     {
         EnsureLoaded();
@@ -39,6 +93,21 @@ public sealed class DemographicsDataStore
         return null;
     }
 
+    /// <summary>
+    /// Returns the total resident headcount across every planning area
+    /// known to the store, computed as the sum of
+    /// <see cref="Population.Total"/> over the cached dictionary.
+    /// </summary>
+    /// <remarks>
+    /// Triggers a one-off load of the SingStat dataset on first use, then
+    /// is served from memory. Returns <c>0</c> if no planning areas could
+    /// be resolved (for example because both the cache file and the remote
+    /// download failed).
+    /// </remarks>
+    /// <returns>
+    /// The sum of resident headcounts (citizens and permanent residents,
+    /// excluding the non-resident workforce) across every planning area.
+    /// </returns>
     public int GetTotalPopulation()
     {
         EnsureLoaded();

@@ -2,23 +2,109 @@ schema {
   query: Query
 }
 
+"""
+Represents a Singapore planning area (e.g. "Tampines",
+"Bukit Merah") as used to bucket MOH-licensed clinics by their
+nearest area centroid. Area is a federated entity that other
+subgraphs reference by Name.
+"""
 type Area {
+  """
+  Returns the clinics whose nearest planning-area centroid is this area.
+  
+  
+  **Returns:**
+  
+  A read-only list of every Clinic assigned to this area, in
+  the order they were ingested from the upstream dataset. The list is
+  empty when no clinics fall under this area.
+  """
   clinics: [Clinic!]!
+  """
+  Returns the number of clinics located in this area.
+  
+  
+  **Returns:**
+  
+  The count of clinics whose nearest centroid is this area. Returns
+  0 when no clinics fall under this area.
+  """
   clinicCount: Int!
+  """
+  The planning-area name that uniquely identifies the area within Singapore,
+  matching one of the centroids defined in GeoUtils.
+  """
   name: String!
 }
 
+"""
+Represents a Ministry of Health (MOH) licensed healthcare institution in Singapore,
+sourced from the data.gov.sg "MOH Licensed Healthcare Institutions" dataset.
+"""
 type Clinic {
+  """
+  The name of the healthcare institution, taken from the dataset's
+  HCI_NAME field. May be the string "Unknown" when the upstream
+  record does not carry a name.
+  """
   name: String!
+  """
+  The clinic's latitude in WGS84 decimal degrees (north-positive). Together with
+  Longitude this places the clinic on the Singapore map and is
+  also used to bucket the clinic into the nearest planning Area.
+  """
   latitude: Float!
+  """
+  The clinic's longitude in WGS84 decimal degrees (east-positive). Combined with
+  Latitude to locate the clinic and resolve its nearest area.
+  """
   longitude: Float!
+  """
+  The clinic's main contact number, taken from the dataset's HCI_TEL field.
+  null when the upstream record has no telephone or only a
+  blank value.
+  """
   telephone: String
+  """
+  The MOH licence category for this clinic (e.g. "CLINIC",
+  "MEDICAL CLINIC"), taken from the dataset's LICENCE_TYPE field.
+  """
   licenceType: String!
+  """
+  The list of clinic programme codes the clinic participates in, parsed from the
+  dataset's comma-separated CLINIC_PROGRAMME_CODE field. Empty when the
+  clinic is not enrolled in any programme.
+  """
   programmes: [String!]!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Resolves an Area entity by its planning-area name. This is the
+  federation entity lookup used by Hot Chocolate Fusion and is not intended
+  to be called directly by public clients.
+  
+  
+  **Returns:**
+  
+  A new Area instance wrapping the supplied name. The lookup
+  always succeeds because the area is constructed on demand and only
+  materialises clinics when its resolvers are invoked.
+  """
+  areaByName("""
+  The Singapore planning area name (e.g. "Bukit Merah",
+  "Tampines") as defined by the centroids in
+  GeoUtils.
+  """ name: String!): Area @lookup @internal
+  """
+  Returns every MOH-licensed clinic currently loaded by the subgraph.
+  
+  
+  **Returns:**
+  
+  A read-only list of every known Clinic. The list is empty
+  when the upstream dataset could not be fetched and no cache is present.
+  """
   allClinics: [Clinic!]!
 }
 

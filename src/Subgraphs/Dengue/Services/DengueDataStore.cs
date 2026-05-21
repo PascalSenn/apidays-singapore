@@ -4,6 +4,25 @@ using Dengue.Types;
 
 namespace Dengue.Services;
 
+/// <summary>
+/// Loads and indexes the NEA dengue clusters GeoJSON dataset from
+/// <see href="https://data.gov.sg"/>, exposing it as a flat list of
+/// <see cref="DengueCluster"/> records and as a per-area lookup keyed by the
+/// nearest Singapore area name.
+/// </summary>
+/// <remarks>
+/// On first access the store attempts to read a previously cached copy of the
+/// dataset from <c>Data/cache/dengue-clusters.json</c> next to the running
+/// binary. If no cache is present it follows the data.gov.sg
+/// <c>poll-download</c> endpoint to obtain a signed URL for the underlying
+/// GeoJSON, parses the features, derives a centroid per polygon and writes a
+/// flattened cache file. Subsequent in-process reads are served from memory.
+/// <para>
+/// Failures while fetching from the upstream API are logged and swallowed:
+/// the store will then serve an empty dataset rather than crash the subgraph.
+/// This is intentional for a demo/teaching service.
+/// </para>
+/// </remarks>
 public sealed class DengueDataStore
 {
     private const string DatasetId = "d_dbfabf16158d1b0e1c420627c0819168";
@@ -15,12 +34,36 @@ public sealed class DengueDataStore
     private List<DengueCluster> _allClusters = [];
     private bool _loaded;
 
+    /// <summary>
+    /// Initialises a new <see cref="DengueDataStore"/>.
+    /// </summary>
+    /// <param name="http">
+    /// The <see cref="HttpClient"/> used to call the data.gov.sg
+    /// <c>poll-download</c> endpoint and to fetch the signed GeoJSON URL.
+    /// Typically supplied by <c>IHttpClientFactory</c>.
+    /// </param>
+    /// <param name="logger">
+    /// Logger used to record cache hits, downloads and download failures.
+    /// </param>
     public DengueDataStore(HttpClient http, ILogger<DengueDataStore> logger)
     {
         _http = http;
         _logger = logger;
     }
 
+    /// <summary>
+    /// Returns every active dengue cluster whose centroid is closest to the
+    /// given area's centroid, as determined by
+    /// <see cref="GeoUtils.FindNearestArea"/>.
+    /// </summary>
+    /// <param name="area">
+    /// The canonical area name (for example <c>"Tampines"</c>). Must match the
+    /// names produced by <see cref="GeoUtils.FindNearestArea"/>.
+    /// </param>
+    /// <returns>
+    /// The clusters associated with <paramref name="area"/>, or an empty list
+    /// if the area has no active clusters or is not known to the store.
+    /// </returns>
     public IReadOnlyList<DengueCluster> GetClustersForArea(string area)
     {
         EnsureLoaded();
@@ -29,6 +72,14 @@ public sealed class DengueDataStore
             : [];
     }
 
+    /// <summary>
+    /// Returns every active dengue cluster in the dataset, irrespective of
+    /// area.
+    /// </summary>
+    /// <returns>
+    /// A snapshot list of every <see cref="DengueCluster"/> the store has
+    /// loaded. Empty if the upstream dataset could not be fetched.
+    /// </returns>
     public IReadOnlyList<DengueCluster> GetAllClusters()
     {
         EnsureLoaded();
@@ -226,38 +277,93 @@ public sealed class DengueDataStore
         return (sumLat / count, sumLng / count);
     }
 
+    /// <summary>
+    /// On-disk cache row produced by flattening a single GeoJSON feature from
+    /// the NEA dengue clusters dataset.
+    /// </summary>
+    /// <remarks>
+    /// This shape is only used for persistence of the local cache and as the
+    /// intermediate representation between
+    /// <see cref="ParseGeoJson(string)"/> and
+    /// <see cref="BuildIndex(System.Collections.Generic.List{DengueClusterEntry})"/>.
+    /// It is not exposed via GraphQL.
+    /// </remarks>
     internal sealed class DengueClusterEntry
     {
+        /// <summary>
+        /// Locality name lifted from the dataset's <c>LOCALITY</c> property,
+        /// or <c>"Unknown"</c> when absent.
+        /// </summary>
         [JsonPropertyName("locality")]
         public string Locality { get; set; } = "";
 
+        /// <summary>
+        /// Number of confirmed cases, lifted from the dataset's
+        /// <c>CASE_SIZE</c> property.
+        /// </summary>
         [JsonPropertyName("caseCount")]
         public int CaseCount { get; set; }
 
+        /// <summary>
+        /// Number of breeding habitats in private homes, lifted from the
+        /// dataset's <c>HOMES</c> property.
+        /// </summary>
         [JsonPropertyName("breedingSitesHomes")]
         public int BreedingSitesHomes { get; set; }
 
+        /// <summary>
+        /// Number of breeding habitats in public places, lifted from the
+        /// dataset's <c>PUBLIC_PLACES</c> property.
+        /// </summary>
         [JsonPropertyName("breedingSitesPublicPlaces")]
         public int BreedingSitesPublicPlaces { get; set; }
 
+        /// <summary>
+        /// Number of breeding habitats at construction sites, lifted from the
+        /// dataset's <c>CONSTRUCTION_SITES</c> property.
+        /// </summary>
         [JsonPropertyName("breedingSitesConstruction")]
         public int BreedingSitesConstruction { get; set; }
 
+        /// <summary>
+        /// Latitude of the centroid of the cluster polygon, in decimal
+        /// degrees (WGS 84). Computed from the GeoJSON geometry.
+        /// </summary>
         [JsonPropertyName("latitude")]
         public double Latitude { get; set; }
 
+        /// <summary>
+        /// Longitude of the centroid of the cluster polygon, in decimal
+        /// degrees (WGS 84). Computed from the GeoJSON geometry.
+        /// </summary>
         [JsonPropertyName("longitude")]
         public double Longitude { get; set; }
     }
 
+    /// <summary>
+    /// Envelope returned by the data.gov.sg <c>poll-download</c> endpoint,
+    /// wrapping the actual payload in a <c>data</c> object.
+    /// </summary>
     private sealed class PollDownloadResponse
     {
+        /// <summary>
+        /// The inner payload carrying the signed download URL.
+        /// </summary>
         [JsonPropertyName("data")]
         public PollDownloadData Data { get; set; } = default!;
     }
 
+    /// <summary>
+    /// Inner payload of <see cref="PollDownloadResponse"/>, holding the
+    /// one-shot signed URL the client should follow to fetch the actual
+    /// dataset bytes.
+    /// </summary>
     private sealed class PollDownloadData
     {
+        /// <summary>
+        /// Signed URL pointing at the current GeoJSON snapshot of the NEA
+        /// dengue clusters dataset.
+        /// </summary>
         [JsonPropertyName("url")]
         public string Url { get; set; } = default!;
     }

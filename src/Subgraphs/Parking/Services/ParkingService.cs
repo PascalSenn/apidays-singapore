@@ -5,6 +5,19 @@ using Parking.Types;
 
 namespace Parking.Services;
 
+/// <summary>
+/// Domain service that materialises <see cref="Carpark"/> records by joining
+/// two data.gov.sg datasets: the static HDB carpark directory (downloaded
+/// once and cached to disk) and the near-real-time carpark availability
+/// feed (polled with a short in-memory TTL).
+/// </summary>
+/// <remarks>
+/// Registered as a typed <see cref="HttpClient"/> in <c>Program.cs</c>
+/// against <c>https://api.data.gov.sg/</c>. The directory cache lives under
+/// <c>Data/cache/carpark-info.json</c> next to the deployed binaries and is
+/// repopulated automatically when missing; the availability cache is held
+/// in <see cref="IMemoryCache"/> for two minutes per process.
+/// </remarks>
 public sealed class ParkingService
 {
     private static readonly TimeSpan AvailabilityCacheTtl = TimeSpan.FromMinutes(2);
@@ -17,6 +30,18 @@ public sealed class ParkingService
     private readonly IMemoryCache _cache;
     private readonly Lazy<Dictionary<string, CarparkInfo>> _carparkInfo;
 
+    /// <summary>
+    /// Creates a new <see cref="ParkingService"/>.
+    /// </summary>
+    /// <param name="httpClient">
+    /// Typed <see cref="HttpClient"/> with its <c>BaseAddress</c> set to
+    /// <c>https://api.data.gov.sg/</c>; used both for the availability feed
+    /// and (via absolute URL) for the carpark-info dataset download.
+    /// </param>
+    /// <param name="cache">
+    /// Process-wide <see cref="IMemoryCache"/> used to throttle availability
+    /// fetches to one request every <c>2</c> minutes.
+    /// </param>
     public ParkingService(HttpClient httpClient, IMemoryCache cache)
     {
         _httpClient = httpClient;
@@ -24,6 +49,22 @@ public sealed class ParkingService
         _carparkInfo = new Lazy<Dictionary<string, CarparkInfo>>(() => LoadCarparkInfoAsync().GetAwaiter().GetResult());
     }
 
+    /// <summary>
+    /// Returns every <see cref="Carpark"/> whose directory entry falls into
+    /// the supplied Singapore planning area, joined with the latest
+    /// availability snapshot. Area matching is case-insensitive against the
+    /// names produced by <see cref="Data.GeoUtils.FindNearestArea"/>.
+    /// </summary>
+    /// <param name="area">
+    /// Planning area name to filter by, e.g. <c>"Ang Mo Kio"</c>. Carparks
+    /// with no matching directory entry — or with no recorded coordinates
+    /// — are silently skipped.
+    /// </param>
+    /// <returns>
+    /// Materialised carpark list including the federated
+    /// <see cref="Address"/> reference, WGS84 coordinates, and the
+    /// <c>lot_type</c>-specific lot counts from the availability feed.
+    /// </returns>
     public IReadOnlyList<Carpark> GetCarparksForArea(string area)
     {
         var availability = GetAvailability();
@@ -43,9 +84,16 @@ public sealed class ParkingService
                 continue;
             }
 
+            var (block, street) = ParseCarparkAddress(cpInfo.Address);
+            var addressId = AddressId.Encode(
+                streetName: street,
+                block: block,
+                latitude: cpInfo.Latitude,
+                longitude: cpInfo.Longitude);
+
             results.Add(new Carpark(
                 avail.CarparkNumber,
-                cpInfo.Address,
+                new Address(addressId),
                 cpInfo.Latitude,
                 cpInfo.Longitude,
                 avail.TotalLots,
@@ -57,6 +105,19 @@ public sealed class ParkingService
         return results;
     }
 
+    /// <summary>
+    /// Aggregates carpark counts and lot capacity for a planning area into
+    /// a single <see cref="CarparkSummary"/>. Equivalent to summing over
+    /// the result of <see cref="GetCarparksForArea"/>.
+    /// </summary>
+    /// <param name="area">
+    /// Planning area name to summarise, matched case-insensitively against
+    /// <see cref="CarparkInfo.Area"/>.
+    /// </param>
+    /// <returns>
+    /// A <see cref="CarparkSummary"/> with the carpark count, total
+    /// physical lots, and currently available lots for the area.
+    /// </returns>
     public CarparkSummary GetCarparkSummary(string area)
     {
         var carparks = GetCarparksForArea(area);
@@ -253,6 +314,37 @@ public sealed class ParkingService
         return infos;
     }
 
+    /// <summary>
+    /// Splits an HDB carpark address such as <c>"BLK 123 ANG MO KIO AVE 6"</c>
+    /// into a block identifier and a street name. The dataset uses an informal
+    /// "BLK &lt;num&gt; &lt;street&gt;" prefix when a block is present and a
+    /// plain street name otherwise — both cases are handled here.
+    /// </summary>
+    private static (string? Block, string Street) ParseCarparkAddress(string address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            return (null, string.Empty);
+        }
+
+        var trimmed = address.Trim();
+        if (!trimmed.StartsWith("BLK ", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, trimmed);
+        }
+
+        var afterBlk = trimmed[4..].TrimStart();
+        var space = afterBlk.IndexOf(' ');
+        if (space <= 0)
+        {
+            return (null, trimmed);
+        }
+
+        var block = afterBlk[..space];
+        var street = afterBlk[(space + 1)..].Trim();
+        return (block, street);
+    }
+
     private static string[] ParseCsvLine(string line)
     {
         var fields = new List<string>();
@@ -282,8 +374,61 @@ public sealed class ParkingService
         return fields.ToArray();
     }
 
+    /// <summary>
+    /// Flattened in-memory representation of one row from the data.gov.sg
+    /// carpark availability feed. One <see cref="AvailabilityRecord"/> is
+    /// emitted per <c>(carpark_number, lot_type)</c> combination so the
+    /// join with <see cref="CarparkInfo"/> stays one-to-one.
+    /// </summary>
+    /// <param name="CarparkNumber">
+    /// HDB <c>carpark_number</c> identifier, e.g. <c>"AM2"</c>.
+    /// </param>
+    /// <param name="TotalLots">
+    /// Total physical lots reported for this lot type — parsed from the
+    /// upstream string <c>total_lots</c> field.
+    /// </param>
+    /// <param name="AvailableLots">
+    /// Currently free lots — parsed from the upstream string
+    /// <c>lots_available</c> field.
+    /// </param>
+    /// <param name="LotType">
+    /// HDB <c>lot_type</c> code: <c>"C"</c> (car), <c>"Y"</c> (motorcycle),
+    /// or <c>"H"</c> (heavy vehicle). Defaults to <c>"C"</c> if the
+    /// upstream payload omits the field.
+    /// </param>
     private sealed record AvailabilityRecord(string CarparkNumber, int TotalLots, int AvailableLots, string LotType);
 
+    /// <summary>
+    /// Static directory entry for a single HDB carpark, derived from the
+    /// data.gov.sg carpark-information CSV dataset. Used as the join
+    /// counterpart to <see cref="AvailabilityRecord"/>.
+    /// </summary>
+    /// <param name="CarparkNumber">
+    /// HDB-assigned identifier from the <c>car_park_no</c> CSV column.
+    /// </param>
+    /// <param name="Address">
+    /// Raw address string from the CSV, in the informal
+    /// <c>"BLK &lt;num&gt; &lt;street&gt;"</c> format or as a plain street
+    /// name. Pass through <see cref="ParseCarparkAddress"/> to split.
+    /// </param>
+    /// <param name="Latitude">
+    /// WGS84 latitude in decimal degrees, reprojected from the CSV
+    /// <c>y_coord</c> (SVY21 northing) column via <see cref="Svy21.ToWgs84"/>.
+    /// </param>
+    /// <param name="Longitude">
+    /// WGS84 longitude in decimal degrees, reprojected from the CSV
+    /// <c>x_coord</c> (SVY21 easting) column via <see cref="Svy21.ToWgs84"/>.
+    /// </param>
+    /// <param name="CarparkType">
+    /// Physical carpark type from the CSV <c>car_park_type</c> column —
+    /// e.g. <c>"SURFACE CAR PARK"</c>, <c>"MULTI-STOREY CAR PARK"</c>, or
+    /// <c>"BASEMENT CAR PARK"</c>.
+    /// </param>
+    /// <param name="Area">
+    /// Planning area assigned by nearest-centroid lookup against
+    /// <see cref="Data.GeoUtils.AreaCentroids"/>; persisted on the entry
+    /// to avoid recomputing it on every query.
+    /// </param>
     public sealed record CarparkInfo(
         string CarparkNumber,
         string Address,

@@ -33,6 +33,9 @@ var housingApi = builder.AddProject<Projects.Housing>("housing-api")
 var demographicsApi = builder.AddProject<Projects.Demographics>("demographics-api")
     .WithGraphQLSchemaEndpoint();
 
+var addressesApi = builder.AddProject<Projects.Addresses>("addresses-api")
+    .WithGraphQLSchemaEndpoint();
+
 // --- Gateway ---
 builder.AddProject<Projects.Gateway>("gateway-api")
     .WithGraphQLSchemaComposition(
@@ -49,6 +52,7 @@ builder.AddProject<Projects.Gateway>("gateway-api")
     .WithReference(healthcareApi)
     .WithReference(educationApi)
     .WithReference(housingApi)
-    .WithReference(demographicsApi);
+    .WithReference(demographicsApi)
+    .WithReference(addressesApi);
 
 builder.Build().Run();

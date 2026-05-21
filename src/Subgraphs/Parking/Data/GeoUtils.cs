@@ -1,9 +1,24 @@
 namespace Parking.Data;
 
+/// <summary>
+/// Geographic helpers used to bucket HDB carparks into Singapore planning
+/// areas. Holds a static table of area centroids and provides
+/// great-circle distance and nearest-area lookups in WGS84.
+/// </summary>
 public static class GeoUtils
 {
     private const double EarthRadiusMeters = 6_371_000.0;
 
+    /// <summary>
+    /// Approximate WGS84 centroids for the Singapore planning areas used by
+    /// <see cref="FindNearestArea"/>. Coordinates are rough centre points
+    /// — they are accurate enough for nearest-centroid bucketing but should
+    /// not be treated as authoritative boundary geometry.
+    /// </summary>
+    /// <example>
+    /// <c>("Ang Mo Kio", 1.3750, 103.8500)</c> — <c>Lat</c> and <c>Lng</c>
+    /// are WGS84 decimal degrees.
+    /// </example>
     public static readonly IReadOnlyList<(string Name, double Lat, double Lng)> AreaCentroids =
     [
         ("Ang Mo Kio", 1.3750, 103.8500),
@@ -54,6 +69,19 @@ public static class GeoUtils
         ("Yishun", 1.4180, 103.8390),
     ];
 
+    /// <summary>
+    /// Great-circle distance between two WGS84 coordinates using the
+    /// haversine formula. Assumes a spherical earth of radius
+    /// <c>6,371,000 m</c>, which is accurate to within a few metres at
+    /// Singapore latitudes — plenty for bucketing carparks.
+    /// </summary>
+    /// <param name="lat1">Latitude of the first point in WGS84 decimal degrees.</param>
+    /// <param name="lng1">Longitude of the first point in WGS84 decimal degrees.</param>
+    /// <param name="lat2">Latitude of the second point in WGS84 decimal degrees.</param>
+    /// <param name="lng2">Longitude of the second point in WGS84 decimal degrees.</param>
+    /// <returns>
+    /// Surface distance between the two points in metres.
+    /// </returns>
     public static double Haversine(double lat1, double lng1, double lat2, double lng2)
     {
         var dLat = ToRadians(lat2 - lat1);
@@ -65,6 +93,19 @@ public static class GeoUtils
         return EarthRadiusMeters * c;
     }
 
+    /// <summary>
+    /// Returns the name of the planning area whose centroid in
+    /// <see cref="AreaCentroids"/> is closest to the supplied WGS84 point.
+    /// Used to bucket carparks into an <see cref="Types.Area"/> when the
+    /// upstream <c>car_park_info</c> CSV does not provide one.
+    /// </summary>
+    /// <param name="lat">Latitude of the query point in WGS84 decimal degrees.</param>
+    /// <param name="lng">Longitude of the query point in WGS84 decimal degrees.</param>
+    /// <returns>
+    /// The <see cref="ValueTuple{T1,T2,T3}.Item1"/> name of the nearest
+    /// centroid entry. Distance ties are broken in declaration order,
+    /// matching <c>foreach</c> semantics over <see cref="AreaCentroids"/>.
+    /// </returns>
     public static string FindNearestArea(double lat, double lng)
     {
         var bestName = AreaCentroids[0].Name;

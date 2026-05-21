@@ -2,24 +2,114 @@ schema {
   query: Query
 }
 
+"""
+A Singapore planning area as exposed by the Demographics subgraph. Acts as
+the entry point for resolving the resident Population
+breakdown for a given area.
+"""
 type Area {
+  """
+  Resolves the resident population breakdown for this planning area.
+  
+  
+  **Returns:**
+  
+  A Population record describing the resident headcount,
+  ethnicity split and sex split for this area, or null if the
+  area name is not present in the SingStat dataset.
+  """
   population: Population
+  """
+  The planning-area name used as the federation key. Matches the
+  title-cased planning-area name from the data.gov.sg dataset, with the
+  special synthetic value "City" covering the central planning
+  areas (Downtown Core, Outram, Rochor, Museum, Singapore River and
+  Straits View) aggregated as a single area.
+  """
   name: String!
 }
 
+"""
+Resident population breakdown for a single Singapore planning area,
+projected onto the resident-by-ethnicity and resident-by-sex categories
+published by the Singapore Department of Statistics (SingStat) via the
+data.gov.sg Resident Population dataset.
+"""
 type Population {
+  """
+  Total resident headcount for the planning area. The sum of
+  Chinese, Malay, Indian and
+  Others, and equivalently of Male and
+  Female, subject to SingStat rounding.
+  """
   total: Int!
+  """
+  Number of residents recorded under the Chinese ethnic group in the
+  SingStat resident-by-ethnicity classification.
+  """
   chinese: Int!
+  """
+  Number of residents recorded under the Malay ethnic group in the
+  SingStat resident-by-ethnicity classification.
+  """
   malay: Int!
+  """
+  Number of residents recorded under the Indian ethnic group in the
+  SingStat resident-by-ethnicity classification.
+  """
   indian: Int!
+  """
+  Number of residents recorded under the "Others" ethnic group, which
+  covers all residents not classified as Chinese, Malay or Indian.
+  """
   others: Int!
+  "Number of male residents in the planning area."
   male: Int!
+  "Number of female residents in the planning area."
   female: Int!
+  """
+  Human-readable density bucket derived from the resident
+  Total. Returns "High density" for 200 000 or more
+  residents, "Medium density" for 100 000-199 999 residents and
+  "Low density" otherwise.
+  """
   densityDescription: String!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Federation entity-lookup resolver: materialises an Area
+  instance from its Name key so that this subgraph's
+  extension fields (such as GetPopulation) can be
+  resolved against it.
+  
+  
+  **Returns:**
+  
+  A new Area with the given name.
+  The lookup itself never returns null; absence of demographic
+  data is surfaced downstream by GetPopulation
+  returning null.
+  """
+  areaByName("""
+  The planning-area name acting as the federation key. Must match the
+  title-cased name used across the federated schema (for example
+  "Ang Mo Kio" or the synthetic "City").
+  """ name: String!): Area @lookup @internal
+  """
+  Returns the total resident population of Singapore, computed as the
+  sum of resident headcounts across every planning area known to the
+  subgraph (with the central City area aggregated as described
+  on Population).
+  
+  
+  **Returns:**
+  
+  The total resident headcount (Singapore citizens and permanent
+  residents) across all planning areas. Excludes the non-resident
+  workforce. Returns 0 if the underlying dataset has not yet
+  been populated.
+  """
   totalPopulation: Int!
 }
 

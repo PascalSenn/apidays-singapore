@@ -2,32 +2,165 @@ schema {
   query: Query
 }
 
+"""
+Federated reference to a Singapore address. The Parking subgraph only
+carries the opaque Id — every other field on this type is
+resolved by the Addresses subgraph through the shared Fusion entity.
+"""
+type Address {
+  """
+  Opaque, deterministic identifier produced by encoding the carpark's
+  raw address text together with its WGS84 coordinates. The Addresses
+  subgraph decodes the id to recover the original fragments and to derive
+  the postal sector, district, and a realistic location.
+  """
+  id: String!
+}
+
+"""
+A Singapore planning area (e.g. "Ang Mo Kio", "Tampines")
+surfaced as a Fusion-federated entity. The Parking subgraph contributes
+carpark coverage for the area; other subgraphs contribute their own
+area-keyed data and the gateway joins them by Name.
+"""
 type Area {
+  """
+  Resolves every Carpark whose nearest planning-area
+  centroid matches Name.
+  
+  
+  **Returns:**
+  
+  Carparks located in this area, with current total / available lot
+  counts from the most recent data.gov.sg poll.
+  """
   carparks: [Carpark!]!
+  """
+  Computes an aggregated CarparkSummary across every
+  carpark in this planning area.
+  
+  
+  **Returns:**
+  
+  A CarparkSummary with total carpark count, total
+  physical lot capacity, and currently available lots.
+  """
   carparkSummary: CarparkSummary!
+  """
+  Canonical planning area name. Carparks are bucketed into an area by
+  nearest-centroid lookup against the table in
+  AreaCentroids.
+  """
   name: String!
 }
 
+"""
+A single HDB / public carpark in Singapore, joined from two HDB datasets:
+the static carpark directory (number, street address, geometry, lot type)
+and the near-real-time availability feed (total / available lots refreshed
+roughly every minute).
+"""
 type Carpark {
+  """
+  HDB-assigned carpark identifier such as "AM2" or "TM45".
+  Unique across the country and stable over time.
+  """
   carparkNumber: String!
-  address: String!
+  """
+  Federated Address reference for the carpark's location.
+  The Parking subgraph supplies only the entity id; richer fields
+  (street, block, postal sector, geographic point) come from the
+  Addresses subgraph.
+  """
+  address: Address!
+  """
+  WGS84 latitude of the carpark, converted from SVY21 northing in the
+  source CSV. Kept on Carpark for clients that need the
+  coordinate directly without traversing the address relationship.
+  """
   latitude: Float!
+  """
+  WGS84 longitude of the carpark, converted from SVY21 easting in the
+  source CSV.
+  """
   longitude: Float!
+  """
+  Total physical lots in the carpark. Includes the lot type recorded in
+  LotType; carparks with separate lot pools (e.g. C + H)
+  appear as multiple Carpark records.
+  """
   totalLots: Int!
+  "Lots currently free, as reported by the most recent availability poll."
   availableLots: Int!
+  """
+  Lot category code from HDB: "C" = car, "Y" = motorcycle,
+  "H" = heavy vehicle.
+  """
   lotType: String!
+  """
+  Physical type — for example "SURFACE CAR PARK",
+  "MULTI-STOREY CAR PARK", or "BASEMENT CAR PARK".
+  """
   carparkType: String!
 }
 
+"""
+Aggregated carpark statistics for a Singapore planning Area,
+computed from the data.gov.sg HDB carpark availability feed.
+"""
 type CarparkSummary {
+  """
+  Number of distinct Carpark records contributing to the
+  summary. Each HDB carpark_number / lot_type combination
+  counts as one carpark, matching the granularity of the source feed.
+  """
   totalCarparks: Int!
+  """
+  Sum of TotalLots across every contributing carpark,
+  i.e. the total physical capacity within the area.
+  """
   totalLots: Int!
+  """
+  Sum of AvailableLots across every contributing
+  carpark, reflecting the most recent availability poll.
+  """
   totalAvailable: Int!
+  """
+  Occupancy ratio expressed as a percentage in the range 0–100. Computed
+  as (TotalLots - TotalAvailable) / TotalLots * 100; returns
+  0 when TotalLots is zero so callers do not need
+  to guard against division by zero.
+  """
   occupancyPercent: Float!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Fusion entity resolver for Address. Receives the opaque
+  id and reconstructs the minimal entity record — every other Address
+  field is owned by the Addresses subgraph.
+  """
+  addressById("""
+  The opaque address id encoded by
+  Encode.
+  """ id: String!): Address @lookup @internal
+  """
+  Federation lookup for an Area entity by its
+  Singapore planning area name. Marked [Internal] so it is only
+  callable through the Fusion gateway as part of entity resolution and
+  is not part of the public subgraph schema.
+  
+  
+  **Returns:**
+  
+  An Area stub carrying just the supplied name; field
+  resolvers on Area hydrate carpark data lazily from the
+  data.gov.sg feed.
+  """
+  areaByName("""
+  Planning area name (case-sensitive as exposed on
+  Name), for example "Ang Mo Kio".
+  """ name: String!): Area @lookup @internal
 }
 
 directive @internal on OBJECT | FIELD_DEFINITION

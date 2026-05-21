@@ -23,7 +23,7 @@ var app = builder.Build();
 app.MapOpenApi();
 
 app.MapGet("/api/housing/resale-prices", () =>
-        JsonSerializer.Deserialize<Dictionary<string, List<ResaleTransaction>>>(
+        JsonSerializer.Deserialize<Dictionary<string, List<HousingDataStore.ResaleTransactionCacheRecord>>>(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "cache", "resale-prices.json"))))
     .WithName("GetResalePrices").WithTags("Housing");
 

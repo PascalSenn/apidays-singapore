@@ -23,7 +23,7 @@ var app = builder.Build();
 app.MapOpenApi();
 
 app.MapGet("/api/education/schools", () =>
-        JsonSerializer.Deserialize<Dictionary<string, List<School>>>(
+        JsonSerializer.Deserialize<Dictionary<string, List<EducationDataStore.SchoolCacheRecord>>>(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "cache", "schools.json"))))
     .WithName("GetSchools").WithTags("Education");
 

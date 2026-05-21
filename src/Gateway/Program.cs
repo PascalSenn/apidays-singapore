@@ -97,6 +97,7 @@ app.MapGet(
             "http://education-api",
             "http://housing-api",
             "http://demographics-api",
+            "http://addresses-api",
         };
 
         var mergedPaths = new JsonObject();

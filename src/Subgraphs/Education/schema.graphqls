@@ -2,30 +2,158 @@ schema {
   query: Query
 }
 
+"""
+Federated reference to a Singapore address. The Education subgraph only
+carries the opaque Id — every other field on this type is
+resolved by the Addresses subgraph through the shared Fusion entity.
+"""
+type Address {
+  """
+  Opaque, deterministic identifier produced by encoding the school's raw
+  street address and 6-digit postal code. The Addresses subgraph decodes
+  the id to recover those fragments and derive postal sector, district,
+  and a realistic location.
+  """
+  id: String!
+}
+
+"""
+Federated Area entity as seen by the Education subgraph. The
+canonical definition lives in another subgraph; here we only extend areas
+with the schools the MOE General Information of Schools dataset places in
+them. The planning area is derived from the dataset's dgp_code
+column.
+"""
 type Area {
+  """
+  Returns every school the dataset places inside this area.
+  
+  
+  **Returns:**
+  
+  All schools whose dgp_code maps to Name. Empty
+  when the area has no MOE schools (for example purely industrial
+  planning areas).
+  """
   schools: [School!]!
+  """
+  Returns the number of MOE schools recorded in this area. Convenience
+  projection that avoids transferring the full school list when callers
+  only need a count.
+  
+  
+  **Returns:**
+  
+  Count of schools in the area, or 0 when the area is not present
+  in the dataset.
+  """
   schoolCount: Int!
+  """
+  Planning area name in title case (for example "Tampines",
+  "Sengkang"). Acts as the lookup key into
+  EducationDataStore.
+  """
   name: String!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Fusion entity resolver for Address. Receives the opaque
+  id and reconstructs the minimal entity record — every other Address
+  field is owned by the Addresses subgraph.
+  """
+  addressById("""
+  The opaque address id encoded by
+  Encode.
+  """ id: String!): Address @lookup @internal
+  """
+  Internal Fusion lookup that materialises an Area from
+  its name. Marked Internal so it does not appear on the public
+  schema — it is invoked by the gateway when resolving the federated
+  Area entity from another subgraph.
+  
+  
+  **Returns:**
+  
+  An Area wrapping name. Always non-null
+  because the Education subgraph treats any area name as a valid key
+  (schools are looked up lazily and an unknown area simply resolves to
+  an empty list).
+  """
+  areaByName("""
+  The planning area name (for example "Tampines") that keys this
+  subgraph's view of an area. Comes from the dataset's dgp_code
+  column, normalised to title case.
+  """ name: String!): Area @lookup @internal
+  """
+  Returns every MOE school known to the subgraph, flattened across all
+  planning areas. The dataset covers MOE-funded primary, secondary,
+  junior college and mixed-level schools.
+  
+  
+  **Returns:**
+  
+  A snapshot of all schools, materialised as an in-memory list. The
+  returned collection is not sorted.
+  """
   allSchools: [School!]!
 }
 
+"""
+A Singapore school as published in the MOE General Information of Schools
+dataset. Covers MOE-funded primary, secondary, JC and mixed-level schools;
+excludes international, private and ITE colleges.
+"""
 type School {
+  "Official school name in title case (e.g. \"Ang Mo Kio Primary School\")."
   name: String!
-  address: String!
-  postalCode: String!
+  """
+  Federated Address reference for the school's location. The
+  Education subgraph supplies only the entity id encoded from the dataset's
+  address + postal_code columns; richer fields come from the
+  Addresses subgraph.
+  """
+  address: Address!
+  "Education level offered — see SchoolLevel."
   level: SchoolLevel!
+  """
+  MOE administrative zone code ("NORTH", "SOUTH", "EAST",
+  "WEST"). Used by MOE for cross-school programmes and not the same
+  thing as a planning area.
+  """
   zone: String!
+  """
+  Programme tags derived from the boolean indicator columns in the source
+  data: "SAP" (Special Assistance Plan), "Autonomous",
+  "Gifted", "IP" (Integrated Programme). Empty when the school
+  participates in none.
+  """
   specialProgrammes: [String!]!
 }
 
+"""
+Education level offered by a Singapore MOE school. Derived from the
+mainlevel_code column of the data.gov.sg
+General Information of Schools dataset.
+"""
 enum SchoolLevel {
+  "Primary school (typically grades 1-6). Source value: PRIMARY."
   PRIMARY
+  """
+  Secondary school (typically grades 7-10/11). Source value:
+  SECONDARY.
+  """
   SECONDARY
+  """
+  Junior college offering the pre-university A-Level curriculum.
+  Source value: JUNIOR COLLEGE.
+  """
   JUNIOR_COLLEGE
+  """
+  Mixed-level institution offering multiple stages (for example a
+  through-train school covering secondary and junior college).
+  Source value: MIXED LEVELS.
+  """
   MIXED_LEVELS
 }
 

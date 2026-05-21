@@ -2,29 +2,135 @@ schema {
   query: Query
 }
 
+"""
+A named Singapore planning area or locality (for example
+"Tampines"). The Dengue subgraph extends this federated entity with
+dengue-specific fields derived from the NEA dengue clusters dataset.
+"""
 type Area {
+  """
+  Returns every active NEA dengue cluster whose centroid falls inside
+  this area.
+  
+  
+  **Returns:**
+  
+  The clusters associated with Name, or an empty list if no
+  clusters are currently active in the area. Each item exposes the
+  upstream CASE_SIZE, HOMES, PUBLIC_PLACES and
+  CONSTRUCTION_SITES fields.
+  """
   activeDengueClusters: [DengueCluster!]!
+  """
+  Computes a coarse DengueRiskLevel for this area based on
+  the largest active cluster it contains.
+  
+  
+  **Returns:**
+  
+  NONE when no active clusters are
+  associated with the area;
+  LOW when the largest cluster reports
+  fewer than ten cases;
+  MODERATE when the largest cluster
+  reports between ten and forty-nine cases;
+  HIGH when the largest cluster reports
+  fifty or more cases.
+  """
   dengueRiskLevel: DengueRiskLevel!
+  """
+  The canonical area name used to match this Area against
+  dengue clusters. Must be one of the names produced by
+  Double).
+  """
   name: String!
 }
 
+"""
+Represents a single active dengue cluster reported by the National
+Environment Agency (NEA) of Singapore.
+"""
 type DengueCluster {
+  """
+  Human-readable name of the affected locality, sourced from the dataset's
+  LOCALITY field (for example "Aljunied Crescent / Sims Drive").
+  Defaults to "Unknown" when the upstream feature has no locality.
+  """
   locality: String!
+  """
+  Number of confirmed dengue cases inside the cluster, sourced from the
+  dataset's CASE_SIZE field. Used as the input to the simple
+  risk-banding heuristic in DengueDataStore).
+  """
   caseCount: Int!
+  """
+  Count of Aedes mosquito breeding habitats found in private homes
+  within the cluster, sourced from the dataset's HOMES field.
+  """
   breedingSitesHomes: Int!
+  """
+  Count of breeding habitats found in public places (parks, drains, common
+  areas, etc.) within the cluster, sourced from the dataset's
+  PUBLIC_PLACES field.
+  """
   breedingSitesPublicPlaces: Int!
+  """
+  Count of breeding habitats found at construction sites within the cluster,
+  sourced from the dataset's CONSTRUCTION_SITES field.
+  """
   breedingSitesConstruction: Int!
 }
 
 type Query {
-  areaByName(name: String!): Area @lookup @internal
+  """
+  Resolves an Area reference by its display name. Invoked by
+  the federation gateway when another subgraph returns an Area
+  reference and the gateway needs to populate this subgraph's dengue
+  fields on it.
+  
+  
+  **Returns:**
+  
+  A non-null Area instance carrying only the supplied name;
+  the dengue fields are resolved lazily from
+  DengueDataStore when requested.
+  """
+  areaByName("""
+  The canonical area name (for example "Tampines" or
+  "Bukit Merah"). Must match the names emitted by
+  FindNearestArea.
+  """ name: String!): Area @lookup @internal
+  """
+  Returns every currently active dengue cluster reported by the NEA,
+  regardless of locality or area.
+  
+  
+  **Returns:**
+  
+  A snapshot list of DengueCluster records, one per active
+  NEA cluster. Empty if the upstream dataset could not be loaded.
+  """
   allDengueClusters: [DengueCluster!]!
 }
 
+"""
+Coarse risk banding for an Area based on the largest active
+dengue cluster in that area.
+"""
 enum DengueRiskLevel {
+  "No active dengue clusters are currently associated with the area."
   NONE
+  """
+  At least one active cluster, with the largest cluster reporting fewer
+  than ten cases.
+  """
   LOW
+  """
+  The largest active cluster in the area reports between ten and
+  forty-nine cases (inclusive).
+  """
   MODERATE
+  "The largest active cluster in the area reports fifty or more cases."
   HIGH
 }
 

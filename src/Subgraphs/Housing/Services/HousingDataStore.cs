@@ -1,10 +1,27 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Housing.Data;
 using Housing.Types;
 
 namespace Housing.Services;
 
+/// <summary>
+/// In-process data store for the data.gov.sg HDB Resale Flat Prices dataset.
+/// Lazily downloads the CSV through the data.gov.sg <c>poll-download</c>
+/// endpoint on first use, parses it into <see cref="ResaleTransaction"/>
+/// records grouped by area, and precomputes a per-area
+/// <see cref="ResaleSummary"/>.
+/// </summary>
+/// <remarks>
+/// The store keeps both a textual on-disk cache
+/// (<c>Data/cache/resale-prices.json</c>, preserved across rebuilds) and an
+/// in-memory projection. Once loaded the in-memory state is immutable for the
+/// lifetime of the process; the singleton thus serves all GraphQL requests
+/// without further IO. The <c>resale_price</c> month filter retains only
+/// transactions from <c>2025-04</c> onward to keep the dataset small enough to
+/// ship with the demo.
+/// </remarks>
 public sealed class HousingDataStore
 {
     private const string DatasetId = "d_8b84c4ee58e3cfc0ece0d773c8ca6abc";
@@ -15,11 +32,33 @@ public sealed class HousingDataStore
     private Dictionary<string, List<ResaleTransaction>>? _transactionsByArea;
     private Dictionary<string, ResaleSummary>? _summariesByArea;
 
+    /// <summary>
+    /// Creates a new <see cref="HousingDataStore"/> using the supplied
+    /// <see cref="HttpClient"/> for any data.gov.sg calls. The instance is
+    /// expected to be registered as a singleton.
+    /// </summary>
+    /// <param name="httpClient">
+    /// HTTP client used for the data.gov.sg <c>poll-download</c> call and the
+    /// subsequent CSV download. Configured via
+    /// <see cref="Microsoft.Extensions.DependencyInjection.HttpClientFactoryServiceCollectionExtensions.AddHttpClient{TClient}(Microsoft.Extensions.DependencyInjection.IServiceCollection)"/>.
+    /// </param>
     public HousingDataStore(HttpClient httpClient)
     {
         _httpClient = httpClient;
     }
 
+    /// <summary>
+    /// Returns the precomputed <see cref="ResaleSummary"/> for the supplied
+    /// area, lazily loading the dataset on first call.
+    /// </summary>
+    /// <param name="areaName">
+    /// Canonical area name as produced by the internal <c>town</c>-to-area
+    /// mapping (e.g. <c>"Bishan"</c>). Lookup is case-insensitive.
+    /// </param>
+    /// <returns>
+    /// The <see cref="ResaleSummary"/> for <paramref name="areaName"/> or
+    /// <see langword="null"/> if no transactions were recorded.
+    /// </returns>
     public ResaleSummary? GetResaleSummary(string areaName)
     {
         EnsureLoaded();
@@ -30,6 +69,21 @@ public sealed class HousingDataStore
         return null;
     }
 
+    /// <summary>
+    /// Returns the most recent <see cref="ResaleTransaction"/> records for an
+    /// area, ordered by <c>month</c> descending.
+    /// </summary>
+    /// <param name="areaName">
+    /// Canonical area name as produced by the internal <c>town</c>-to-area
+    /// mapping. Lookup is case-insensitive.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum number of transactions to return.
+    /// </param>
+    /// <returns>
+    /// Up to <paramref name="limit"/> transactions, or an empty list when the
+    /// area is unknown or has no transactions.
+    /// </returns>
     public IReadOnlyList<ResaleTransaction> GetRecentTransactions(string areaName, int limit)
     {
         EnsureLoaded();
@@ -57,12 +111,12 @@ public sealed class HousingDataStore
 
     private async Task<(Dictionary<string, List<ResaleTransaction>> Transactions, Dictionary<string, ResaleSummary> Summaries)> LoadDataAsync()
     {
-        Dictionary<string, List<ResaleTransaction>> transactions;
+        Dictionary<string, List<ResaleTransactionCacheRecord>> raw;
 
         if (File.Exists(CachePath))
         {
             var json = await File.ReadAllTextAsync(CachePath);
-            transactions = JsonSerializer.Deserialize<Dictionary<string, List<ResaleTransaction>>>(json) ?? new();
+            raw = JsonSerializer.Deserialize<Dictionary<string, List<ResaleTransactionCacheRecord>>>(json) ?? new();
         }
         else
         {
@@ -75,19 +129,53 @@ public sealed class HousingDataStore
             }
 
             var csvContent = await _httpClient.GetStringAsync(pollResponse.Data.Url);
-            transactions = ParseCsv(csvContent);
+            raw = ParseCsv(csvContent);
 
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
-            await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(transactions));
+            await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(raw));
         }
 
+        var transactions = MapCache(raw);
         var summaries = BuildSummaries(transactions);
         return (transactions, summaries);
     }
 
-    private static Dictionary<string, List<ResaleTransaction>> ParseCsv(string csv)
+    /// <summary>
+    /// Converts the cache representation (raw <c>block</c> + <c>streetName</c>
+    /// strings) into the domain model by encoding the federated address id.
+    /// Keeping the cache textual means the JSON file on disk stays
+    /// human-readable and survives schema changes to the public
+    /// <see cref="ResaleTransaction"/> type.
+    /// </summary>
+    private static Dictionary<string, List<ResaleTransaction>> MapCache(
+        Dictionary<string, List<ResaleTransactionCacheRecord>> cache)
     {
         var result = new Dictionary<string, List<ResaleTransaction>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (area, records) in cache)
+        {
+            var list = new List<ResaleTransaction>(records.Count);
+            foreach (var r in records)
+            {
+                var addressId = AddressId.Encode(
+                    streetName: r.StreetName,
+                    block: r.Block);
+                list.Add(new ResaleTransaction(
+                    Month: r.Month,
+                    FlatType: r.FlatType,
+                    Address: new Address(addressId),
+                    StoreyRange: r.StoreyRange,
+                    FloorAreaSqm: r.FloorAreaSqm,
+                    ResalePrice: r.ResalePrice,
+                    RemainingLease: r.RemainingLease));
+            }
+            result[area] = list;
+        }
+        return result;
+    }
+
+    private static Dictionary<string, List<ResaleTransactionCacheRecord>> ParseCsv(string csv)
+    {
+        var result = new Dictionary<string, List<ResaleTransactionCacheRecord>>(StringComparer.OrdinalIgnoreCase);
         var lines = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
         if (lines.Length < 2)
@@ -143,7 +231,7 @@ public sealed class HousingDataStore
             }
 
             var areaName = MapTownToArea(town.Trim());
-            var transaction = new ResaleTransaction(
+            var record = new ResaleTransactionCacheRecord(
                 Month: month.Trim(),
                 FlatType: flatType.Trim(),
                 Block: block.Trim(),
@@ -155,15 +243,32 @@ public sealed class HousingDataStore
 
             if (!result.TryGetValue(areaName, out var list))
             {
-                list = new List<ResaleTransaction>();
+                list = new List<ResaleTransactionCacheRecord>();
                 result[areaName] = list;
             }
 
-            list.Add(transaction);
+            list.Add(record);
         }
 
         return result;
     }
+
+    /// <summary>
+    /// On-disk cache representation of a <see cref="ResaleTransaction"/>.
+    /// Stores raw block + street name strings instead of the federated
+    /// <see cref="Address"/> entity so the cache file remains stable across
+    /// changes to the public GraphQL schema and is also the type used by
+    /// the REST passthrough endpoint.
+    /// </summary>
+    public sealed record ResaleTransactionCacheRecord(
+        string Month,
+        string FlatType,
+        string Block,
+        string StreetName,
+        string StoreyRange,
+        float FloorAreaSqm,
+        float ResalePrice,
+        string RemainingLease);
 
     private static Dictionary<string, ResaleSummary> BuildSummaries(Dictionary<string, List<ResaleTransaction>> transactionsByArea)
     {
@@ -261,14 +366,33 @@ public sealed class HousingDataStore
         return fields.ToArray();
     }
 
+    /// <summary>
+    /// Envelope returned by the data.gov.sg
+    /// <c>/v1/public/api/datasets/{id}/poll-download</c> endpoint. Wraps a
+    /// <see cref="PollDownloadData"/> payload that contains the signed URL
+    /// from which the dataset CSV can be downloaded.
+    /// </summary>
     private sealed class PollDownloadResponse
     {
+        /// <summary>
+        /// Payload object holding the signed download URL. Mapped from the
+        /// JSON <c>data</c> property.
+        /// </summary>
         [JsonPropertyName("data")]
         public PollDownloadData? Data { get; set; }
     }
 
+    /// <summary>
+    /// Inner payload returned alongside the data.gov.sg poll-download
+    /// envelope. Exposes the short-lived signed URL used to fetch the
+    /// dataset's CSV body.
+    /// </summary>
     private sealed class PollDownloadData
     {
+        /// <summary>
+        /// Signed URL from which the HDB Resale Flat Prices CSV can be
+        /// retrieved. Mapped from the JSON <c>url</c> property.
+        /// </summary>
         [JsonPropertyName("url")]
         public string? Url { get; set; }
     }

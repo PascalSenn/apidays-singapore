@@ -36,8 +36,10 @@ internal sealed class SemanticSchemaSearchProvider(
             [
                 new VectorStoreKeyProperty("Id", typeof(string)),
                 new VectorStoreDataProperty("Fingerprint", typeof(string)) { IsIndexed = true },
+                new VectorStoreDataProperty("Kind", typeof(string)),
                 new VectorStoreDataProperty("Coordinate", typeof(string)),
                 new VectorStoreDataProperty("Text", typeof(string)),
+                new VectorStoreDataProperty("TextHash", typeof(string)),
                 new VectorStoreVectorProperty("Embedding", typeof(ReadOnlyMemory<float>), dims),
             ],
         };
@@ -48,53 +50,14 @@ internal sealed class SemanticSchemaSearchProvider(
         );
         await collection.EnsureCollectionExistsAsync(ct).ConfigureAwait(false);
 
-        var documents = indexResult.Documents;
-        var semaphore = new SemaphoreSlim(options.MaxConcurrency);
-        var tasks = new List<Task>();
-
-        foreach (var batch in Chunk(documents, options.BatchSize))
-        {
-            await semaphore.WaitAsync(ct).ConfigureAwait(false);
-
-            tasks.Add(
-                Task.Run(
-                    async () =>
-                    {
-                        try
-                        {
-                            var texts = batch.Select(d => d.Text).ToList();
-                            var embeddings = await _embeddingGenerator
-                                .GenerateAsync(texts, cancellationToken: ct)
-                                .ConfigureAwait(false);
-
-                            var records = batch
-                                .Zip(
-                                    embeddings,
-                                    (doc, emb) =>
-                                        new SchemaEmbeddingRecord
-                                        {
-                                            Id = $"{fingerprint}|{doc.Coordinate}",
-                                            Fingerprint = fingerprint,
-                                            Coordinate = doc.Coordinate.ToString(),
-                                            Text = doc.Text,
-                                            Embedding = emb.Vector,
-                                        }
-                                )
-                                .ToList();
-
-                            await collection.UpsertAsync(records, ct).ConfigureAwait(false);
-                        }
-                        finally
-                        {
-                            semaphore.Release();
-                        }
-                    },
-                    ct
-                )
-            );
-        }
-
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        await UpsertChunksAsync(
+                collection,
+                indexResult.Documents,
+                fingerprint,
+                options,
+                ct
+            )
+            .ConfigureAwait(false);
 
         var rootTypeNames = new HashSet<string>(StringComparer.Ordinal) { schema.QueryType.Name };
         if (schema.MutationType is not null)
@@ -136,6 +99,134 @@ internal sealed class SemanticSchemaSearchProvider(
         }
     }
 
+    private async Task UpsertChunksAsync(
+        VectorStoreCollection<string, SchemaEmbeddingRecord> collection,
+        IReadOnlyList<IndexDocument> documents,
+        string fingerprint,
+        SemanticSchemaSearchOptions options,
+        CancellationToken ct
+    )
+    {
+        var chunks = documents
+            .Select(d =>
+                new ChunkWork(
+                    Id: BuildChunkId(d),
+                    Document: d,
+                    TextHash: SchemaIndexer.ComputeTextHash(d.Text)
+                )
+            )
+            .ToList();
+
+        var existingRecords = new Dictionary<string, SchemaEmbeddingRecord>(StringComparer.Ordinal);
+        var ids = chunks.Select(c => c.Id).ToArray();
+        await foreach (
+            var existing in collection.GetAsync(ids, cancellationToken: ct).ConfigureAwait(false)
+        )
+        {
+            existingRecords[existing.Id] = existing;
+        }
+
+        var toReuse = new List<SchemaEmbeddingRecord>();
+        var toEmbed = new List<ChunkWork>();
+        foreach (var chunk in chunks)
+        {
+            if (existingRecords.TryGetValue(chunk.Id, out var existing)
+                && string.Equals(existing.TextHash, chunk.TextHash, StringComparison.Ordinal))
+            {
+                toReuse.Add(new SchemaEmbeddingRecord
+                {
+                    Id = existing.Id,
+                    Fingerprint = fingerprint,
+                    Kind = existing.Kind,
+                    Coordinate = existing.Coordinate,
+                    Text = existing.Text,
+                    TextHash = existing.TextHash,
+                    Embedding = existing.Embedding,
+                });
+            }
+            else
+            {
+                toEmbed.Add(chunk);
+            }
+        }
+
+        if (toReuse.Count > 0)
+        {
+            await collection.UpsertAsync(toReuse, ct).ConfigureAwait(false);
+        }
+
+        if (toEmbed.Count > 0)
+        {
+            var semaphore = new SemaphoreSlim(options.MaxConcurrency);
+            var tasks = new List<Task>();
+
+            foreach (var batch in Chunk(toEmbed, options.BatchSize))
+            {
+                await semaphore.WaitAsync(ct).ConfigureAwait(false);
+
+                tasks.Add(
+                    Task.Run(
+                        async () =>
+                        {
+                            try
+                            {
+                                var texts = batch.Select(c => c.Document.Text).ToList();
+                                var embeddings = await _embeddingGenerator
+                                    .GenerateAsync(texts, cancellationToken: ct)
+                                    .ConfigureAwait(false);
+
+                                var records = batch
+                                    .Zip(
+                                        embeddings,
+                                        (chunk, emb) =>
+                                            new SchemaEmbeddingRecord
+                                            {
+                                                Id = chunk.Id,
+                                                Fingerprint = fingerprint,
+                                                Kind = chunk.Document.Kind.ToString(),
+                                                Coordinate = chunk.Document.Coordinate.ToString(),
+                                                Text = chunk.Document.Text,
+                                                TextHash = chunk.TextHash,
+                                                Embedding = emb.Vector,
+                                            }
+                                    )
+                                    .ToList();
+
+                                await collection.UpsertAsync(records, ct).ConfigureAwait(false);
+                            }
+                            finally
+                            {
+                                semaphore.Release();
+                            }
+                        },
+                        ct
+                    )
+                );
+            }
+
+            await Task.WhenAll(tasks).ConfigureAwait(false);
+        }
+
+        var liveIds = new HashSet<string>(chunks.Select(c => c.Id), StringComparer.Ordinal);
+        var orphaned = new List<string>();
+        await foreach (
+            var record in collection
+                .GetAsync(r => r.Fingerprint != fingerprint, int.MaxValue, cancellationToken: ct)
+                .ConfigureAwait(false)
+        )
+        {
+            if (!liveIds.Contains(record.Id))
+            {
+                orphaned.Add(record.Id);
+            }
+        }
+
+        if (orphaned.Count > 0)
+        {
+            await collection.DeleteAsync(orphaned, ct).ConfigureAwait(false);
+        }
+    }
+
     public async ValueTask<IReadOnlyList<SchemaSearchResult>> SearchAsync(
         string query,
         int first,
@@ -169,7 +260,7 @@ internal sealed class SemanticSchemaSearchProvider(
         var queryVector = queryEmbeddings[0].Vector;
 
         var offset = after is not null ? SearchCursor.Decode(after, int.MaxValue) : 0;
-        var k = Math.Min(150, (offset + first) * 2 + 10);
+        var k = Math.Min(300, (offset + first) * 4 + 20);
 
         var fp = snapshot.Fingerprint;
         var searchOptions = new VectorSearchOptions<SchemaEmbeddingRecord>
@@ -177,23 +268,43 @@ internal sealed class SemanticSchemaSearchProvider(
             Filter = r => r.Fingerprint == fp,
         };
 
-        var hits = new List<(string Coordinate, float Score)>();
+        var bestByCoordinate = new Dictionary<string, float>(StringComparer.Ordinal);
+        var ordered = new List<(string Coordinate, float Score)>();
+
         await foreach (
             var result in snapshot
                 .Collection.SearchAsync(queryVector, k, searchOptions, ct)
                 .ConfigureAwait(false)
         )
         {
-            if (result.Score.HasValue)
+            if (!result.Score.HasValue)
             {
-                hits.Add((result.Record.Coordinate, Math.Max(0f, (float)result.Score.Value)));
+                continue;
             }
+
+            var score = Math.Max(0f, (float)result.Score.Value);
+            var coord = result.Record.Coordinate;
+            if (bestByCoordinate.TryGetValue(coord, out var existing))
+            {
+                if (score > existing)
+                {
+                    bestByCoordinate[coord] = score;
+                }
+                continue;
+            }
+            bestByCoordinate[coord] = score;
+            ordered.Add((coord, score));
         }
 
-        if (hits.Count == 0)
+        if (ordered.Count == 0)
         {
             return Array.Empty<SchemaSearchResult>();
         }
+
+        var hits = ordered
+            .Select(o => (o.Coordinate, Score: bestByCoordinate[o.Coordinate]))
+            .OrderByDescending(o => o.Score)
+            .ToList();
 
         switch (snapshot.FrozenOptions.ScoreNormalization)
         {
@@ -274,4 +385,9 @@ internal sealed class SemanticSchemaSearchProvider(
             yield return source.GetRange(i, Math.Min(size, source.Count - i));
         }
     }
+
+    private static string BuildChunkId(IndexDocument doc)
+        => $"{(int)doc.Kind}|{doc.Coordinate}";
+
+    private readonly record struct ChunkWork(string Id, IndexDocument Document, string TextHash);
 }
