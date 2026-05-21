@@ -9,6 +9,32 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static class OpenAISemanticSearchExtensions
 {
+    public static IFusionGatewayBuilder AddSemanticSchemaSlice(
+        this IFusionGatewayBuilder builder,
+        string openAiApiKey,
+        Func<IServiceProvider, VectorStore> vectorStoreFactory,
+        string model = "text-embedding-3-small",
+        int dimensions = SchemaSliceDefaults.DefaultDimensions,
+        Action<SchemaSliceOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrEmpty(openAiApiKey);
+        ArgumentNullException.ThrowIfNull(vectorStoreFactory);
+
+        return builder.AddSemanticSchemaSlice(
+            sp =>
+            {
+                var client = new OpenAIClient(new ApiKeyCredential(openAiApiKey));
+                return client.GetEmbeddingClient(model).AsIEmbeddingGenerator(dimensions);
+            },
+            vectorStoreFactory,
+            options =>
+            {
+                options.Dimensions = dimensions;
+                configure?.Invoke(options);
+            });
+    }
+
     public static IFusionGatewayBuilder AddSemanticSchemaSearch(
         this IFusionGatewayBuilder builder,
         string openAiApiKey,

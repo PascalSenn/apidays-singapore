@@ -31,6 +31,15 @@ if (openAiKey is not null)
             model: "text-embedding-3-small",
             dimensions: 1536
         );
+
+    builder
+        .Services.AddGraphQLGateway()
+        .AddSemanticSchemaSlice(
+            openAiKey,
+            _ => new HotChocolate.SemanticSearch.InMemory.InMemoryVectorStore(),
+            model: "text-embedding-3-small",
+            dimensions: 1536
+        );
 }
 
 // --- YARP Reverse Proxy ---
@@ -80,6 +89,7 @@ var app = builder.Build();
 app.UseCors(c => c.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin());
 app.MapDefaultEndpoints();
 app.MapGraphQL().WithOptions(x => x.Tool.ServeMode = ServeMode.Embedded);
+app.MapSemanticSchemaSlice("/graphql/schema");
 
 app.MapGet(
     "/openapi/v1.json",
