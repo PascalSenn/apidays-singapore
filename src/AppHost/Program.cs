@@ -55,4 +55,9 @@ builder.AddProject<Projects.Gateway>("gateway-api")
     .WithReference(demographicsApi)
     .WithReference(addressesApi);
 
+// --- Standalone semantic-search exposure of GitHub's public schema ---
+// Not a subgraph; not referenced by the gateway. Loads the SDL, registers a
+// no-op field middleware so the schema compiles, exposes the slice endpoint.
+builder.AddProject<Projects.GitHubExplore>("github-explore");
+
 builder.Build().Run();

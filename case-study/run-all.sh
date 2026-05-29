@@ -24,6 +24,7 @@ ALL_APPROACHES=(
   graphql-full-embedded
   graphql-file
   graphql-skill
+  graphql-search
   graphql-mcp
 )
 

@@ -89,7 +89,7 @@ var app = builder.Build();
 app.UseCors(c => c.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin());
 app.MapDefaultEndpoints();
 app.MapGraphQL().WithOptions(x => x.Tool.ServeMode = ServeMode.Embedded);
-app.MapSemanticSchemaSlice("/graphql/schema");
+app.MapSemanticSchemaSlice("/foo/search");
 
 app.MapGet(
     "/openapi/v1.json",

@@ -6,7 +6,11 @@ internal readonly record struct SchemaSliceChunkResult(
     List<SliceChunkDocument> Documents,
     Dictionary<string, string> CoordinateToParent,
     Dictionary<string, HashSet<string>> TypeToFields,
-    Dictionary<string, List<SchemaCoordinate>> ReverseMap);
+    Dictionary<string, List<SchemaCoordinate>> ReverseMap,
+    Dictionary<string, EdgeMetadata> Edges,
+    Dictionary<string, SemanticTypeKind> TypeKindByName,
+    Dictionary<string, string?> TypeDescriptions,
+    Dictionary<string, string?> FieldDescriptions);
 
 internal readonly record struct SliceChunkDocument(
     string Kind,
@@ -23,6 +27,10 @@ internal static class SchemaSliceChunker
         var coordinateToParent = new Dictionary<string, string>(StringComparer.Ordinal);
         var typeToFields = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var reverseMap = new Dictionary<string, List<SchemaCoordinate>>(StringComparer.Ordinal);
+        var edges = new Dictionary<string, EdgeMetadata>(StringComparer.Ordinal);
+        var typeKindByName = new Dictionary<string, SemanticTypeKind>(StringComparer.Ordinal);
+        var typeDescriptions = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var fieldDescriptions = new Dictionary<string, string?>(StringComparer.Ordinal);
         var rootTypeNames = CollectRootTypeNames(schema);
 
         foreach (var type in schema.Types)
@@ -31,6 +39,9 @@ internal static class SchemaSliceChunker
             {
                 continue;
             }
+
+            typeKindByName[type.Name] = MapTypeKind(type);
+            typeDescriptions[type.Name] = type.Description;
 
             var typeCoord = type.Coordinate.ToString();
             documents.Add(new SliceChunkDocument(
@@ -49,7 +60,9 @@ internal static class SchemaSliceChunker
                         documents,
                         coordinateToParent,
                         typeToFields,
-                        reverseMap);
+                        reverseMap,
+                        edges,
+                        fieldDescriptions);
                     break;
 
                 case IInputObjectTypeDefinition inputType:
@@ -57,7 +70,8 @@ internal static class SchemaSliceChunker
                         inputType,
                         documents,
                         coordinateToParent,
-                        typeToFields);
+                        typeToFields,
+                        fieldDescriptions);
                     break;
 
                 case IEnumTypeDefinition enumType:
@@ -66,7 +80,15 @@ internal static class SchemaSliceChunker
             }
         }
 
-        return new SchemaSliceChunkResult(documents, coordinateToParent, typeToFields, reverseMap);
+        return new SchemaSliceChunkResult(
+            documents,
+            coordinateToParent,
+            typeToFields,
+            reverseMap,
+            edges,
+            typeKindByName,
+            typeDescriptions,
+            fieldDescriptions);
     }
 
     private static void EmitComplexTypeChunks(
@@ -75,7 +97,9 @@ internal static class SchemaSliceChunker
         List<SliceChunkDocument> documents,
         Dictionary<string, string> coordinateToParent,
         Dictionary<string, HashSet<string>> typeToFields,
-        Dictionary<string, List<SchemaCoordinate>> reverseMap)
+        Dictionary<string, List<SchemaCoordinate>> reverseMap,
+        Dictionary<string, EdgeMetadata> edges,
+        Dictionary<string, string?> fieldDescriptions)
     {
         var parentName = complexType.Name;
         var isRootChild = rootTypeNames.Contains(parentName);
@@ -93,15 +117,17 @@ internal static class SchemaSliceChunker
             }
 
             var coordStr = field.Coordinate.ToString();
+            var fieldText = SchemaChunkTextBuilder.BuildFieldText(field, rootTypeNames);
             documents.Add(new SliceChunkDocument(
                 "Field",
                 coordStr,
                 parentName,
                 isRootChild,
-                SchemaChunkTextBuilder.BuildFieldText(field, rootTypeNames)));
+                fieldText));
 
             coordinateToParent[coordStr] = parentName;
             typeToFields[parentName].Add(coordStr);
+            fieldDescriptions[coordStr] = fieldText;
 
             var namedReturn = field.Type.NamedType();
             if (!reverseMap.TryGetValue(namedReturn.Name, out var refs))
@@ -110,6 +136,27 @@ internal static class SchemaSliceChunker
                 reverseMap[namedReturn.Name] = refs;
             }
             refs.Add(field.Coordinate);
+
+            var requiredArgs = 0;
+            var totalArgs = 0;
+            foreach (var arg in field.Arguments)
+            {
+                totalArgs++;
+                if (arg.Type.IsNonNullType())
+                {
+                    requiredArgs++;
+                }
+            }
+
+            edges[coordStr] = new EdgeMetadata(
+                Parent: parentName,
+                Field: field.Name,
+                Coordinate: coordStr,
+                ReturnType: namedReturn.Name,
+                IsList: field.Type.IsListType(),
+                IsNonNull: field.Type.IsNonNullType(),
+                RequiredArgCount: requiredArgs,
+                TotalArgCount: totalArgs);
         }
     }
 
@@ -117,7 +164,8 @@ internal static class SchemaSliceChunker
         IInputObjectTypeDefinition inputType,
         List<SliceChunkDocument> documents,
         Dictionary<string, string> coordinateToParent,
-        Dictionary<string, HashSet<string>> typeToFields)
+        Dictionary<string, HashSet<string>> typeToFields,
+        Dictionary<string, string?> fieldDescriptions)
     {
         var parentName = inputType.Name;
 
@@ -129,15 +177,17 @@ internal static class SchemaSliceChunker
         foreach (var field in inputType.Fields)
         {
             var coordStr = field.Coordinate.ToString();
+            var text = SchemaChunkTextBuilder.BuildInputFieldText(field);
             documents.Add(new SliceChunkDocument(
                 "InputField",
                 coordStr,
                 parentName,
                 false,
-                SchemaChunkTextBuilder.BuildInputFieldText(field)));
+                text));
 
             coordinateToParent[coordStr] = parentName;
             typeToFields[parentName].Add(coordStr);
+            fieldDescriptions[coordStr] = text;
         }
     }
 
@@ -179,4 +229,15 @@ internal static class SchemaSliceChunker
 
     public static string BuildChunkId(SliceChunkDocument doc)
         => $"{doc.Kind[0]}|{doc.Coordinate}";
+
+    private static SemanticTypeKind MapTypeKind(ITypeDefinition type)
+        => type switch
+        {
+            IObjectTypeDefinition => SemanticTypeKind.Object,
+            IInterfaceTypeDefinition => SemanticTypeKind.Interface,
+            IUnionTypeDefinition => SemanticTypeKind.Union,
+            IEnumTypeDefinition => SemanticTypeKind.Enum,
+            IInputObjectTypeDefinition => SemanticTypeKind.Input,
+            _ => SemanticTypeKind.Scalar,
+        };
 }

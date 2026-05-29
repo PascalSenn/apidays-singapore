@@ -5,29 +5,125 @@ using Microsoft.Extensions.VectorData;
 
 namespace HotChocolate.SemanticSearch;
 
-internal sealed class SchemaSliceIndexSnapshot(
-    string fingerprint,
-    VectorStoreCollection<string, SchemaSliceEmbeddingRecord> collection,
-    Lazy<DocumentNode> parsedDocument,
-    FrozenSet<string> rootTypeNames,
-    FrozenDictionary<string, string> coordinateToParent,
-    FrozenDictionary<string, FrozenSet<string>> typeToFields,
-    FrozenDictionary<string, FrozenSet<string>> typeAnchors,
-    FrozenDictionary<string, FrozenSet<string>> coordinateAnchors,
-    FrozenDictionary<string, SchemaCoordinate[]> reverseMap,
-    SchemaSliceOptions frozenOptions
-) : IDisposable
+internal sealed class SchemaSliceIndexSnapshot : IDisposable
 {
-    public string Fingerprint { get; } = fingerprint;
-    public VectorStoreCollection<string, SchemaSliceEmbeddingRecord> Collection { get; } = collection;
-    public Lazy<DocumentNode> ParsedDocument { get; } = parsedDocument;
-    public FrozenSet<string> RootTypeNames { get; } = rootTypeNames;
-    public FrozenDictionary<string, string> CoordinateToParent { get; } = coordinateToParent;
-    public FrozenDictionary<string, FrozenSet<string>> TypeToFields { get; } = typeToFields;
-    public FrozenDictionary<string, FrozenSet<string>> TypeAnchors { get; } = typeAnchors;
-    public FrozenDictionary<string, FrozenSet<string>> CoordinateAnchors { get; } = coordinateAnchors;
-    public FrozenDictionary<string, SchemaCoordinate[]> ReverseMap { get; } = reverseMap;
-    public SchemaSliceOptions FrozenOptions { get; } = frozenOptions;
+    public SchemaSliceIndexSnapshot(
+        string fingerprint,
+        VectorStoreCollection<string, SchemaSliceEmbeddingRecord> collection,
+        Lazy<DocumentNode> parsedDocument,
+        FrozenSet<string> rootTypeNames,
+        IReadOnlyList<string> rootTypePreference,
+        string queryRoot,
+        string? mutationRoot,
+        string? subscriptionRoot,
+        FrozenDictionary<string, string> coordinateToParent,
+        FrozenDictionary<string, FrozenSet<string>> typeToFields,
+        FrozenDictionary<string, FrozenSet<string>> typeAnchors,
+        FrozenDictionary<string, FrozenSet<string>> coordinateAnchors,
+        FrozenDictionary<string, SchemaCoordinate[]> reverseMap,
+        IReadOnlyDictionary<string, EdgeMetadata> edges,
+        IReadOnlyDictionary<string, SemanticTypeKind> typeKindByName,
+        IReadOnlyDictionary<string, string?> typeDescriptions,
+        IReadOnlyDictionary<string, string?> fieldDescriptions,
+        IReadOnlyDictionary<string, ReadOnlyMemory<float>> coordinateEmbeddings,
+        IReadOnlyDictionary<string, ReadOnlyMemory<float>> typeEmbeddings,
+        SchemaSliceOptions frozenOptions)
+    {
+        Fingerprint = fingerprint;
+        Collection = collection;
+        ParsedDocument = parsedDocument;
+        RootTypeNames = rootTypeNames;
+        RootTypePreference = rootTypePreference;
+        QueryRoot = queryRoot;
+        MutationRoot = mutationRoot;
+        SubscriptionRoot = subscriptionRoot;
+        CoordinateToParent = coordinateToParent;
+        TypeToFields = typeToFields;
+        TypeAnchors = typeAnchors;
+        CoordinateAnchors = coordinateAnchors;
+        ReverseMap = reverseMap;
+        Edges = edges;
+        TypeKindByName = typeKindByName;
+        TypeDescriptions = typeDescriptions;
+        FieldDescriptions = fieldDescriptions;
+        CoordinateEmbeddings = coordinateEmbeddings;
+        FrozenOptions = frozenOptions;
+
+        var objectLike = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (name, kind) in typeKindByName)
+        {
+            if (kind is SemanticTypeKind.Object or SemanticTypeKind.Interface or SemanticTypeKind.Union)
+            {
+                objectLike.Add(name);
+            }
+        }
+        KnownObjectLikeTypes = objectLike;
+
+        TypeIndex = TypeIndex.Build(
+            edges,
+            typeKindByName,
+            typeDescriptions,
+            fieldDescriptions,
+            queryRoot,
+            mutationRoot,
+            subscriptionRoot,
+            typeEmbeddings);
+
+        // Per-coordinate BM25 / trigram over the rendered chunk text.
+        Bm25 = Bm25Index.Build(fieldDescriptions.Select(
+            kvp => new KeyValuePair<string, string>(kvp.Key, kvp.Value ?? string.Empty)));
+
+        var trigramDocs = new List<KeyValuePair<string, IReadOnlyCollection<string>>>();
+        foreach (var (coord, _) in fieldDescriptions)
+        {
+            // coordinate tokens: parent + member name
+            var tokens = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var t in Bm25Index.Tokenize(coord))
+            {
+                if (t.Length >= TrigramIndex.TokenLengthFloor)
+                {
+                    tokens.Add(t);
+                }
+            }
+            trigramDocs.Add(new KeyValuePair<string, IReadOnlyCollection<string>>(coord, tokens));
+        }
+        Trigram = TrigramIndex.Build(trigramDocs);
+
+        PathsResolver = new PathsToRootResolver(
+            edges,
+            rootTypeNames,
+            rootTypePreference,
+            mutationRoot,
+            KnownObjectLikeTypes);
+
+        FanOut = BuildFanOut(edges);
+    }
+
+    public string Fingerprint { get; }
+    public VectorStoreCollection<string, SchemaSliceEmbeddingRecord> Collection { get; }
+    public Lazy<DocumentNode> ParsedDocument { get; }
+    public FrozenSet<string> RootTypeNames { get; }
+    public IReadOnlyList<string> RootTypePreference { get; }
+    public string QueryRoot { get; }
+    public string? MutationRoot { get; }
+    public string? SubscriptionRoot { get; }
+    public FrozenDictionary<string, string> CoordinateToParent { get; }
+    public FrozenDictionary<string, FrozenSet<string>> TypeToFields { get; }
+    public FrozenDictionary<string, FrozenSet<string>> TypeAnchors { get; }
+    public FrozenDictionary<string, FrozenSet<string>> CoordinateAnchors { get; }
+    public FrozenDictionary<string, SchemaCoordinate[]> ReverseMap { get; }
+    public IReadOnlyDictionary<string, EdgeMetadata> Edges { get; }
+    public IReadOnlyDictionary<string, SemanticTypeKind> TypeKindByName { get; }
+    public IReadOnlyDictionary<string, string?> TypeDescriptions { get; }
+    public IReadOnlyDictionary<string, string?> FieldDescriptions { get; }
+    public IReadOnlyDictionary<string, ReadOnlyMemory<float>> CoordinateEmbeddings { get; }
+    public IReadOnlySet<string> KnownObjectLikeTypes { get; }
+    public TypeIndex TypeIndex { get; }
+    public Bm25Index Bm25 { get; }
+    public TrigramIndex Trigram { get; }
+    public PathsToRootResolver PathsResolver { get; }
+    public IReadOnlyDictionary<string, int> FanOut { get; }
+    public SchemaSliceOptions FrozenOptions { get; }
 
     public List<SchemaCoordinatePath> FindPathsToRoot(
         SchemaCoordinate coordinate,
@@ -91,6 +187,16 @@ internal sealed class SchemaSliceIndexSnapshot(
 
         paths.Sort(static (a, b) => a.Count.CompareTo(b.Count));
         return paths;
+    }
+
+    private static Dictionary<string, int> BuildFanOut(IReadOnlyDictionary<string, EdgeMetadata> edges)
+    {
+        var fanOut = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var edge in edges.Values)
+        {
+            fanOut[edge.Parent] = fanOut.GetValueOrDefault(edge.Parent) + 1;
+        }
+        return fanOut;
     }
 
     public void Dispose() { }

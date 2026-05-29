@@ -407,6 +407,29 @@ for line in open('graphql_skill_agent_results.json'):
   print_usage graphql_skill_agent_results.json
 }
 
+run_graphql_search() {
+  echo "========================================"
+  echo "GRAPHQL AGENT — SDL search endpoint via curl"
+  echo "========================================"
+  check_gateway || return 1
+  cd "$SCRIPT_DIR"
+  run_claude graphql_search_trace.jsonl graphql_search_agent_results.json \
+    -p "$(cat prompt-graphql-search.md)"
+
+  echo ""
+  echo "Answer:"
+  python3 -c "
+for line in open('graphql_search_agent_results.json'):
+    import json
+    try:
+        d = json.loads(line.strip())
+        if d.get('type') == 'result': print(d['result']); break
+    except: continue
+"
+  print_trace graphql_search_trace.jsonl
+  print_usage graphql_search_agent_results.json
+}
+
 run_graphql_mcp() {
   echo "========================================"
   echo "GRAPHQL AGENT — MCP semantic introspection"
@@ -464,6 +487,7 @@ for name, file in [("REST", "rest_agent_results.json"),
                     ("GQL-embed", "graphql_full_embedded_agent_results.json"),
                     ("GQL-file", "graphql_file_agent_results.json"),
                     ("GQL-skill", "graphql_skill_agent_results.json"),
+                    ("GQL-search", "graphql_search_agent_results.json"),
                     ("GQL-mcp", "graphql_mcp_agent_results.json")]:
     if os.path.exists(file):
         # Handle both single-line and multi-line JSON
@@ -540,8 +564,9 @@ case "${1:-help}" in
   graphql-full-embedded) run_graphql_full_embedded ;;
   graphql-file)  run_graphql_file ;;
   graphql-skill) run_graphql_skill ;;
+  graphql-search) run_graphql_search ;;
   graphql-mcp)   run_graphql_mcp ;;
-  all)           run_rest; echo ""; run_rest_full; echo ""; run_rest_minimal; echo ""; run_graphql; echo ""; run_graphql_full; echo ""; run_graphql_file; echo ""; run_graphql_skill; echo ""; run_graphql_mcp; compare ;;
+  all)           run_rest; echo ""; run_rest_full; echo ""; run_rest_minimal; echo ""; run_graphql; echo ""; run_graphql_full; echo ""; run_graphql_file; echo ""; run_graphql_skill; echo ""; run_graphql_search; echo ""; run_graphql_mcp; compare ;;
   *)
     echo "Usage: ./case-study/run.sh <command>"
     echo ""
@@ -555,7 +580,8 @@ case "${1:-help}" in
     echo "  graphql-full-embedded GraphQL agent — full schema embedded in prompt (~10K tokens)"
     echo "  graphql-file   GraphQL agent — gateway schema as file (grep)"
     echo "  graphql-skill  GraphQL agent — semantic introspection via curl"
+    echo "  graphql-search GraphQL agent — SDL search endpoint (/foo/search?q=...) via curl"
     echo "  graphql-mcp    GraphQL agent — MCP semantic introspection server"
-    echo "  all            Run all eight + comparison table"
+    echo "  all            Run all nine + comparison table"
     ;;
 esac

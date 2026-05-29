@@ -21,5 +21,6 @@
         <ProjectReference Include="..\Subgraphs\Housing\Housing.csproj" />
         <ProjectReference Include="..\Subgraphs\Demographics\Demographics.csproj" />
         <ProjectReference Include="..\Subgraphs\Addresses\Addresses.csproj" />
+        <ProjectReference Include="..\GitHubExplore\GitHubExplore.csproj" />
     </ItemGroup>
 </Project>

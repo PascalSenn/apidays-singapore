@@ -1,0 +1,32 @@
+schema {
+  query: QueryRoot
+  mutation: WriteAPI
+}
+
+type QueryRoot {
+  "Look up a user by id."
+  userById(id: ID!): User
+  "List recent posts."
+  recentPosts(limit: Int! = 10): [Post!]!
+}
+
+type WriteAPI {
+  "Create a new user."
+  createUser(name: String!): User
+  "Delete a post."
+  deletePost(id: ID!): Boolean!
+}
+
+type User {
+  id: ID!
+  name: String!
+  email: String!
+  posts: [Post!]!
+}
+
+type Post {
+  id: ID!
+  title: String!
+  body: String!
+  author: User!
+}

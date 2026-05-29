@@ -1,0 +1,290 @@
+# API/Tool Discovery + Iterative Retrieval — Research Findings
+
+## TL;DR
+
+- **Pure top-k embedding retrieval breaks past a few hundred tools.** Every serious system above ~1k tools either (a) re-ranks with a small model, (b) lets an LLM walk a hierarchy of categories → tools → endpoints, or (c) decomposes the query into sub-queries first. The single-shot cosine match is treated as a *candidate generator*, not as the answer.
+- **DFSDT (ToolLLM) and AnyTool's three-tier hierarchy are the two most directly transferable patterns** to a GraphQL semantic-slice endpoint. DFSDT says: let the model expand promising tool-call branches DFS-style and backtrack; AnyTool says: don't put 16K APIs in context — let GPT walk a category tree using function calls like `get_tools_in_category`, `get_API_detail`, `add_API_into_API_pool`.
+- **Iterative RAG (IRCoT, FLARE, Self-RAG, Adaptive-RAG) all converge on the same trigger: "retrieve more when the next generated sentence has low confidence or mentions an unresolved entity"**. Stopping criteria are uniformly "model emits an answer / `Finish` token / confidence high enough."
+- **Tool descriptions in the index are richer than just `name + description`.** ToolLLM indexes name + description + HTTP method + required params + optional params + an example response. Gorilla indexes the full API signature. Recent MCP semantic-discovery work (2603.20313) embeds tools + parameters + return types separately.
+- **A "hierarchical decomposition + LLM-as-router + self-reflection on failure" loop appears in every 2024-2026 large-scale tool system** (AnyTool, OctoTools, ScaleMCP, MCP-Zero). This is the dominant pattern, not single-shot embedding lookup.
+
+---
+
+## Part A: API / Tool retrieval
+
+### RestGPT
+
+- **Paper:** Song et al., "RestGPT: Connecting Large Language Models with Real-World Applications via RESTful APIs," arXiv:2306.06624. https://arxiv.org/abs/2306.06624
+- **Approach:** Three LLM components — **Planner**, **API Selector**, **Executor** (Caller + response Parser). The Planner decomposes the user instruction into sub-tasks; the API Selector picks an API per sub-task from a curated set; the Executor calls it, parses the JSON, feeds the next iteration. RestGPT calls this a **coarse-to-fine online planning mechanism**.
+- **Index format:** OpenAPI-style endpoint descriptions (`GET /movie/{id}`, params, response schema). Selector receives only the candidate set the Planner pre-filtered.
+- **Iterative?** Yes — each sub-task is a planning step. The Planner sees the Executor's output before deciding the next sub-task. This is the **clean separation of "what to do next" from "which endpoint serves it"** that we should steal.
+- **Transferable idea:** *Two-stage prompt: first a planning step ("which entities/relations does this query touch?") that emits a structured plan, then per step a small candidate set goes to a selector.* For GraphQL: plan = list of root fields/types touched; selector = pick exact field arguments.
+- **RestBench:** TMDB (54 APIs) + Spotify (40 APIs) — small scale compared to ToolBench.
+
+### Gorilla / OpenFunctions
+
+- **Paper:** Patil et al., "Gorilla: Large Language Model Connected with Massive APIs," arXiv:2305.15334; NeurIPS 2024. https://arxiv.org/abs/2305.15334
+- **Dataset (APIBench):** 1,645 APIs scraped from HuggingFace (925), TorchHub (94), TensorHub (696). https://huggingface.co/datasets/gorilla-llm/APIBench
+- **Approach:** Fine-tuned LLaMA on `(instruction, API-call)` pairs *with retrieved API docs prepended*. At inference, a retriever (BM25 or GPT-Index dense) pulls top-k APIs, and Gorilla generates the call. They explicitly trained both **with-retriever** and **zero-shot** versions, finding **retriever-aware training generalizes better to API drift** (changing signatures, deprecations).
+- **Single-shot vs iterative:** Single-shot per call, but OpenFunctions-v2 supports **multiple and parallel function calls** + a "function relevance" classifier (does any function apply at all?). https://gorilla.cs.berkeley.edu/blogs/4_open_functions.html
+- **LLM in selection?** Yes — the LLM itself picks from the retrieved candidates; the retriever is just a coarse filter.
+- **Trim:** Top-k API docs are inserted into the prompt as JSON-like signatures. They do *not* trim further — they rely on the model.
+- **Transferable idea:** **AST-based evaluation** — they parse the generated call into an AST and check structural equivalence to ground-truth, not string match. For a GraphQL slicer, an AST comparison against the queried fields would be a much stronger eval than text overlap.
+
+### ToolLLM / ToolBench (DFSDT) — DEEP DIVE
+
+- **Paper:** Qin et al., "ToolLLM: Facilitating Large Language Models to Master 16000+ Real-world APIs," ICLR'24 spotlight, arXiv:2307.16789. https://arxiv.org/abs/2307.16789
+- **Code:** https://github.com/OpenBMB/ToolBench
+- **Dataset:** 16,464 real RESTful APIs from RapidAPI Hub across **49 categories**. Instructions are auto-generated by ChatGPT for both single-tool and multi-tool scenarios.
+
+**API index schema (important for us).** Each API is stored with:
+
+1. `name`
+2. `description` (natural language)
+3. HTTP method
+4. required parameters (with types)
+5. optional parameters
+6. request body schema
+7. an **executable code snippet**
+8. an **example response**
+
+This is fed into ChatGPT's function-calling slot — i.e., they treat each candidate API as a *function definition*, not as a text blob to embed in the system prompt. **Key insight for us: include example response, not just signature.** That's exactly the slicing-into-SDL problem.
+
+**API Retriever.** Sentence-BERT (BERT-BASE backbone) fine-tuned with **contrastive learning**: the APIs explicitly used in the gold trajectory are positives; sampled others are negatives. Retrieval surfaces a *candidate set* (typically a few dozen) that the model can then reason over.
+
+**DFSDT (Depth-First Search Decision Tree) — the heart of ToolLLM.**
+
+Conventional ReAct is a *linear* reasoning chain: think → act → observe → think → ... If one action fails or returns garbage, the whole chain is contaminated and the model often can't recover. ToolLLM observed that complex multi-API tasks frequently fail this way.
+
+DFSDT generalizes ReAct into a **search tree**:
+
+- **Each node** = a `(thought, action, observation)` triple. Action is a specific API call with concrete parameters.
+- **Expansion** = the model generates the next action conditioned on the trajectory along the current path.
+- **Pre-order DFS traversal** — they don't sort children; the first-generated child is expanded immediately. The paper justifies this empirically: *"the nodes ranked highest are often the node generated at first."* No explicit value function.
+- **Backtracking** = the model can call `Finish: Give Up` to abandon the current branch. When it does, the parent regenerates a *different* child. The prompt explicitly tells the model what the previously-tried siblings were ("encourage the model to generate a distinct node").
+- **Termination** = when one branch returns `Finish: Final Answer` with a satisfactory result; budget exhaustion otherwise.
+
+DFSDT is used during **data annotation** (to label which API sequences solve which queries — ChatGPT searches the tree and successful paths become training data for ToolLLaMA), and also at **inference** time.
+
+Why DFS instead of BFS? "Annotation can be finished as long as one valid path is found" — you don't need the optimal solution, just *a* solution. DFS reaches a leaf fastest.
+
+- **Composition:** Native — each branch in the tree can be a multi-API chain. DFSDT was specifically designed to handle multi-tool queries.
+- **LLM in selection?** The LLM is both the planner (which node to expand) and the executor (with what params). The retriever just narrows the candidate pool first.
+- **"Right tool is the 5th cosine match" problem:** Solved by giving the LLM the top-N (e.g., 5–10) APIs as function definitions and letting it pick. The retriever's job is recall, not precision.
+- **Transferable idea:** For a GraphQL slice endpoint, DFSDT-style branching could let the model **try a slice, see if it's enough, and either commit or backtrack to widen the slice**. The "expand vs. give up" decision is the same shape.
+
+### AnyTool — DEEP DIVE
+
+- **Paper:** Du et al., "AnyTool: Self-Reflective, Hierarchical Agents for Large-Scale API Calls," arXiv:2402.04253. https://arxiv.org/abs/2402.04253
+- **Premise:** GPT-4 function calling is good enough *if* you don't try to put 16K APIs in the system prompt. AnyTool **trains nothing** — it's purely a prompting architecture.
+
+**Three-tier hierarchy (mirrors RapidAPI's own structure):**
+
+- **Meta-agent (root)** — sees only the 49 category names.
+- **Category agents** — one per relevant category, each sees only the tools (= RapidAPI "tools," groups of APIs) inside its category.
+- **Tool agents** — one per relevant tool, each sees the actual API endpoints inside that tool, and decides which to add to a shared "API-candidate pool."
+
+The meta-agent dynamically **spawns** category agents based on the query; category agents in turn spawn tool agents. This is lazy hierarchical decomposition driven by GPT-4 function calls.
+
+**Functions exposed at each level (this is the key implementation detail):**
+
+| Level | Functions |
+|-------|-----------|
+| Meta-agent | `create_agent_category_level`, `get_tools_in_category`, `get_tool_descriptions`, `finish_search` |
+| Category agent | `create_agent_tool_level`, `get_tools_in_category`, `get_tool_descriptions`, `finish_search` |
+| Tool agent | `add_API_into_API_pool`, `get_APIs_in_tool`, `get_API_detail`, `check_if_request_solvable`, `finish_search` |
+
+Note: agents *progressively pull more detail*. The category agent doesn't see API params — only tool-level descriptions. The tool agent only pulls full API details for the few candidates it decides to inspect. This is **progressive disclosure**, the same idea as iterative RAG but laid out as a tree.
+
+**Self-reflection.** If the solver fails on the candidate pool, the failure reason is fed back up:
+
+1. Tool agents re-examine their API space using the failure message.
+2. Category agents try unexplored tools.
+3. Meta-agent considers additional categories.
+
+Paper reports **4–6 self-reflection iterations gives +20% pass-rate across datasets**, with a **+35.4% boost over baselines on ToolBench**.
+
+**Numbers worth noting.**
+- Average final candidate pool: **14.1 APIs per query** (out of 16K+).
+- Token budget cap: **200K tokens** for the entire process (all agents combined).
+- Per-query cost: **~13.5 × 10⁴ tokens** average.
+
+**Transferable idea:** **The exact pattern works for GraphQL.** Replace `category → tool → API` with `domain/namespace → type → field`. A meta-agent walks the type graph, a "type agent" inspects fields, a "field agent" decides which arguments and nested selections to include in the slice. The model's `add_API_into_API_pool` becomes `add_field_to_SDL_slice`.
+
+### TaskMatrix.AI / HuggingGPT
+
+- **HuggingGPT (Shen et al., NeurIPS 2023, arXiv:2303.17580):** ChatGPT as a controller; (1) **task planning** decomposes the user query into a DAG of sub-tasks, (2) **model selection** picks a HuggingFace model per sub-task from natural-language model descriptions, (3) **execution**, (4) **response generation**. Tool index = model card descriptions on HF Hub. Selection is single-shot per sub-task, but the *plan* is iterative. https://arxiv.org/abs/2303.17580
+- **TaskMatrix.AI (Liang et al., March 2023):** Vision paper. Foundation model + millions of APIs. Less concrete algorithmically; introduced the concept of an "API platform" with rich metadata (name, description, parameter signature, usage example, composition hints).
+- **Transferable idea:** **Decompose first, retrieve per sub-task.** Don't ask "what GraphQL fields are relevant to this question?" — ask "what sub-questions does this answer require?" and slice per sub-question, then merge.
+
+### MetaTool, APIBench, NESTFUL, Tool-Star
+
+- **MetaTool (Huang et al., ICLR'24, arXiv:2310.03128):** Benchmark of 21K queries testing four subtasks — *similar-choice selection, scenario-specific selection, reliability awareness, multi-tool selection*. Headline finding: most LLMs fail when given near-duplicate tools or unreliable ones. Useful for evaluating our slice retrieval. https://arxiv.org/abs/2310.03128
+- **APIBench:** See Gorilla above.
+- **NESTFUL (Basu et al., EMNLP 2025, arXiv:2409.03797):** 1,800+ **nested** API sequences where the output of call A is fed into call B. GPT-4o achieves only **28% full-sequence-match**. This matches GraphQL's nested-field problem exactly. https://arxiv.org/abs/2409.03797
+- **Tool-Star (Dong et al., May 2025, arXiv:2505.16410):** RL-based multi-tool reasoning. Tools categorized into training-time (web search, code interpreter, calculator) and inference-time (refiner, debugger, summarizer). Data synthesis pipeline with **difficulty-aware classification** (easy/medium/hard). Trains LLMs to autonomously decide *when* to use which tool. https://arxiv.org/abs/2505.16410
+
+### OctoTools, ScaleMCP, MCP semantic discovery (2025)
+
+- **OctoTools (Lu et al., NAACL 2025, arXiv:2502.11271):** Training-free agentic framework. **Tool cards** (standardized JSON metadata per tool) + a **planner** (high-level + low-level) + **executor**. Critically, OctoTools runs a **task-specific toolset optimization** step that learns *which subset of tools* works best for a task class — i.e., per-domain pre-filtering. +9.3% over GPT-4o, +10.6% over AutoGen/LangChain on same tools. https://arxiv.org/abs/2502.11271
+- **ScaleMCP (arXiv:2505.06416):** MCP tool retriever with auto-sync to changing toolsets. Evaluated on 5,000 financial-metric MCP servers × 10 LLMs × 5 embedding models. Confirms: **straight cosine retrieval beats no-retrieval but loses badly to retrieval + reranker + LLM-router**. https://arxiv.org/pdf/2505.06416
+- **Semantic Tool Discovery for MCP (arXiv:2603.20313):** Vector approach reduces tool-token consumption by **99.6%** with **97.1% hit-rate at K=3**, MRR 0.91, sub-100ms latency on 121 tools / 5 MCP servers. Indexes tools + parameters + return types as **separate embeddings** and aggregates. https://arxiv.org/pdf/2603.20313
+- **MCP-Zero (arXiv:2506.01056):** "Active" tool discovery — the agent itself emits structured discovery requests (`{"type":"server-discovery","need":"…"}`) instead of being given a pre-filtered list. Closer to AnyTool's pattern but for live MCP.
+- **ToolRerank (Zheng et al., LREC-COLING 2024, arXiv:2403.06551):** Adds **adaptive truncation** (different cutoffs for seen vs unseen tools) and **hierarchy-aware reranking** (concentrated for single-tool queries, diverse for multi-tool). On ToolBench, outperforms plain dense retrievers. https://arxiv.org/abs/2403.06551
+
+### HotChocolate / Apollo semantic introspection
+
+No published academic work on semantic introspection for GraphQL servers. Apollo and HotChocolate ship *structural* introspection (`__schema`, `__type`) which is what our endpoint is meant to *replace* — current users have to pull the entire schema and grep. This is the gap our endpoint addresses; the literature above is the closest prior art and lives entirely on the REST/tool side.
+
+---
+
+## Part B: Iterative / multi-step RAG
+
+### IRCoT — Interleaving Retrieval with CoT
+
+- **Paper:** Trivedi et al., ACL 2023, arXiv:2212.10509. https://arxiv.org/abs/2212.10509
+- **Code:** https://github.com/StonyBrookNLP/ircot
+- **When to retrieve more:** Every CoT sentence. After the model emits a CoT sentence, that sentence is used as a query to retrieve more passages, which augment the context for the next sentence.
+- **What to retrieve:** The latest CoT sentence (not the original question) — this catches newly-mentioned entities mid-reasoning.
+- **Stopping:** When the CoT contains the substring "answer is:" or hits a max-step budget.
+- **Budget:** Fixed max-step count; small (≤8).
+- **Result:** +21 points retrieval, +15 points QA on HotpotQA / 2WikiMultiHop / MuSiQue / IIRC.
+- **Transferable idea:** **Use each generated GraphQL field as a retrieval query** to pull *related* fields/types. A two-pass slicer: first pass identifies seed fields; second pass uses those seeds as queries to widen the slice.
+
+### Self-RAG
+
+- **Paper:** Asai et al., ICLR'24 oral, arXiv:2310.11511. https://arxiv.org/abs/2310.11511
+- **Approach:** A *single* LM is trained to emit **reflection tokens** — `[Retrieve]`, `[No Retrieve]`, `[Relevant]`/`[Irrelevant]`, `[Supported]`/`[Partial]`/`[No Support]`, `[Useful:5..1]`. The model itself decides when to retrieve, then critiques each retrieved passage, then critiques its own output.
+- **When to retrieve more:** Whenever the model emits `[Retrieve]`. Trained behavior, not hand-coded.
+- **Stopping:** Model emits final tokens without further `[Retrieve]`.
+- **Budget:** Implicit — controlled by training data distribution.
+- **Transferable idea:** A learned "should I look at more of the schema?" classifier, with self-critique on the resulting slice ("does this slice contain everything the question asks?").
+
+### FLARE — Forward-Looking Active Retrieval
+
+- **Paper:** Jiang et al., EMNLP 2023, arXiv:2305.06983. https://arxiv.org/abs/2305.06983
+- **Code:** https://github.com/jzbjyb/FLARE
+- **Approach:** Generate the *next sentence speculatively*. Look at token-level confidence. If any token has confidence below threshold (default ~0.4), use that sentence (with low-confidence tokens masked) as a retrieval query, then regenerate.
+- **When to retrieve more:** Low-confidence token in the *upcoming* sentence.
+- **Two variants:** `FLARE-instruct` (mask low-confidence tokens, retrieve with masked span) and `FLARE-direct` (use whole predicted sentence as query).
+- **Stopping:** End-of-generation, or all tokens above threshold.
+- **Transferable idea:** **Token-level confidence as the retrieval trigger.** For a GraphQL slicer, if the model emits a field name with low confidence ("the user probably meant `…`"), use that token as a re-retrieval cue.
+
+### ReAct retrieval loops
+
+- **Paper:** Yao et al., ICLR 2023, arXiv:2210.03629. https://arxiv.org/abs/2210.03629
+- **Loop:** Thought → Action (e.g., `Search[…]`) → Observation → Thought → ...
+- **When to retrieve:** Whenever the model emits an action of type `Search`.
+- **Stopping:** Action `Finish[answer]`.
+- **Limitation that motivated DFSDT:** linear chain, one bad action poisons the rest.
+
+### DSP — Demonstrate-Search-Predict
+
+- **Paper:** Khattab et al., arXiv:2212.14024 (Dec 2022). https://arxiv.org/abs/2212.14024
+- **Approach:** A composable framework where LM and RM (retrieval model) are pipelined declaratively. **Bootstraps its own few-shot demonstrations** by running a smaller program on training examples, then uses those as in-context examples for the test query. Multi-hop, conversational, open-domain QA all expressible.
+- **When to retrieve:** Programmatically — the pipeline author specifies. Common pattern: question decomposition → search per sub-q → reduce.
+- **Transferable idea:** **Bootstrap your few-shots.** Run an expensive multi-step slicer on a labeled set of `(question → ground-truth slice)` pairs once, harvest the trajectories, and use those as few-shot exemplars for a faster runtime slicer. Direct ancestor of DSPy.
+
+### Adaptive-RAG
+
+- **Paper:** Jeong et al., NAACL 2024, arXiv:2403.14403. https://arxiv.org/abs/2403.14403
+- **Approach:** A small classifier predicts query complexity ∈ {A, B, C}:
+  - **A:** answerable from parametric memory, no retrieval.
+  - **B:** single-step RAG sufficient.
+  - **C:** multi-step iterative RAG required.
+- **Training labels:** Auto-collected — try each strategy on training questions and label by which one actually worked.
+- **Stopping:** Determined by chosen strategy.
+- **Transferable idea:** **Classify queries into "skim" vs "deep dive"** to pick between cheap top-k retrieval and the full hierarchical / iterative path. Massive cost savings on easy queries.
+
+### CRAG — Corrective RAG
+
+- **Paper:** Yan et al., arXiv:2401.15884 (Jan 2024). https://arxiv.org/abs/2401.15884
+- **Approach:** Lightweight **retrieval evaluator** scores retrieved docs into {Correct, Incorrect, Ambiguous}.
+  - Correct → use as-is, but **decompose-then-recompose** (filter out irrelevant strips inside the docs).
+  - Incorrect → discard, fall back to **web search**.
+  - Ambiguous → combine both.
+- **When to retrieve more:** When evaluator says Incorrect/Ambiguous.
+- **Stopping:** Evaluator says Correct.
+- **Transferable idea:** **"Is this slice enough?" critic before handing to the downstream LLM.** A small classifier on `(question, candidate-slice)` predicts confidence, triggers re-slicing if low.
+
+### Self-Ask
+
+- **Paper:** Press et al., "Measuring and Narrowing the Compositionality Gap in Language Models," arXiv:2210.03350. https://arxiv.org/abs/2210.03350
+- **Approach:** Templated follow-up-question prompting. Model emits `Follow-up: <sub-question>` → answer (optionally from a search engine) → repeats until `So the final answer is: …`.
+- **Key finding:** Even when models can answer all sub-questions correctly, they fail to compose — the **compositionality gap** does not close as models scale. Explicit decomposition closes it.
+- **Transferable idea:** **Force the slicer to enumerate sub-questions** before slicing. Each sub-question gets its own embedding lookup; unioned slices form the final answer.
+
+### Decomp / DecomP — Decomposed Prompting
+
+- **Paper:** Khot et al., ICLR 2023, arXiv:2210.02406. https://arxiv.org/abs/2210.02406
+- **Approach:** A "decomposer" LM that breaks the task into named sub-tasks, each handled by a specialized "sub-task handler" (which can itself be a recursive decomposer, or a symbolic retriever). Modular and composable.
+- **Transferable idea:** Same as Self-Ask but **recursive** — sub-questions can themselves be decomposed. For a complex GraphQL slice ("orders + customer info + recent reviews"), recursion is natural.
+
+---
+
+## Cross-cutting patterns
+
+1. **Retrieve → re-rank → LLM-select.** Pure embedding top-k is universally treated as a coarse filter. The LLM (or a learned reranker like ToolRerank) does the final pick over a candidate set of 5–30.
+2. **Progressive disclosure / hierarchical drill-down.** AnyTool, OctoTools, MCP-Zero, and ToolRerank all push toward *don't load the whole catalog* — load category → tool → endpoint just-in-time via function calls.
+3. **Decompose-then-retrieve dominates retrieve-then-decompose.** Self-Ask, DSP, DecomP, RestGPT, HuggingGPT all decompose first. The "compositionality gap" finding from Self-Ask is the theoretical justification.
+4. **Self-reflection / corrective loop on failure.** AnyTool's reflection iterations, CRAG's evaluator, Self-RAG's critique tokens — all the same shape: judge the candidate, retry with feedback if insufficient. Budget ≈ 4–6 retries.
+5. **Tool description schema is richer than embeddings-of-name.** Best practice: name + NL description + signature + **example input/output**. Semantic Tool Discovery (2603.20313) even embeds parameters and return types separately and aggregates.
+6. **DFS over BFS for tool search.** ToolLLM's empirical finding — there's no value function good enough to justify BFS overhead; first-generated is usually best, and DFS reaches a leaf fastest.
+7. **Confidence as the universal trigger.** FLARE (token confidence), Self-RAG (`[Retrieve]` token), Adaptive-RAG (complexity classifier), CRAG (retrieval evaluator) all converge on: *generate something, judge it, retrieve more if uncertain.*
+8. **Trim only at the boundary.** Once tools are selected, all systems pass full descriptions to the downstream LLM — they don't summarize. Trimming happens by *selecting fewer items*, not by shortening each item.
+
+---
+
+## Recommendations for our GraphQL problem
+
+1. **Adopt AnyTool's three-tier hierarchy structurally: `domain/namespace → type → field`.** Expose four function-calling primitives to a planner LLM:
+   - `get_types_in_namespace(namespace)`
+   - `get_fields_on_type(type)`
+   - `get_field_detail(type, field)` — returns args + return-type + descriptions
+   - `add_to_slice(type, field, args?)` — accumulates into a shared slice buffer
+   Plus `finish_slice()`. This avoids dumping a 10K-line SDL into context and matches the proven AnyTool pattern almost 1:1. A meta-agent can walk namespaces; a per-type agent can decide which fields to pull. The slice buffer is AnyTool's "API pool."
+
+2. **Index each schema element richly, not just by name.** Per ToolLLM's API schema, embed each `(type, field)` with: name + NL description + argument list + return type + **a synthetic example query/response** generated once by an offline LLM pass. Aggregate (or store separately) so that a question mentioning either the field, an argument name, or the shape of the result can hit it. Semantic Tool Discovery (2603.20313) found this multi-aspect indexing critical.
+
+3. **DFSDT-style branching for ambiguous queries.** When the planner's first slice fails the critic (see #4), don't restart from scratch — backtrack one step, mark the failed branch as tried, and let the model explore a sibling. The "encourage a distinct node" prompt trick (telling the LLM what siblings already failed) is cheap and effective per ToolLLM.
+
+4. **Add a CRAG-style "is this slice sufficient?" critic before responding.** A small model (could be the same LLM with a cheap prompt) sees `(question, slice)` and emits `Sufficient | Insufficient | Ambiguous`. On Insufficient, trigger a self-reflection iteration (AnyTool-style) with the critic's reasoning fed back in. Cap at 3–4 iterations.
+
+5. **Adaptive-RAG style query classifier on the front door.** Many queries can be answered with **top-k embedding only** (e.g., "show me the customer type"). Routing such queries straight to a 1-shot dense retrieval saves the entire hierarchical loop. Train the classifier on labeled traces of which queries actually needed multi-step expansion.
+
+Bonus (cheap wins):
+- **Self-Ask-style decomposition pre-pass.** Before slicing, ask the LLM to enumerate sub-questions. Slice per sub-question, then union. Closes the compositionality gap for "show me X and Y where Z" queries.
+- **FLARE-style low-confidence re-retrieval.** If the slicer LLM emits a field name with low logit confidence, re-query the index with that field as the seed before committing.
+
+---
+
+## Citations / links
+
+**Part A — Tool retrieval:**
+- RestGPT — Song et al. — https://arxiv.org/abs/2306.06624 ; https://github.com/Yifan-Song793/RestGPT
+- Gorilla — Patil et al. — https://arxiv.org/abs/2305.15334 ; https://gorilla.cs.berkeley.edu/ ; APIBench: https://huggingface.co/datasets/gorilla-llm/APIBench
+- Gorilla OpenFunctions — https://gorilla.cs.berkeley.edu/blogs/4_open_functions.html
+- ToolLLM / ToolBench (DFSDT) — Qin et al. — https://arxiv.org/abs/2307.16789 ; https://ar5iv.labs.arxiv.org/html/2307.16789 ; https://github.com/OpenBMB/ToolBench
+- AnyTool — Du et al. — https://arxiv.org/abs/2402.04253 ; https://ar5iv.labs.arxiv.org/html/2402.04253
+- TaskMatrix.AI — Liang et al. — https://arxiv.org/abs/2303.16434
+- HuggingGPT — Shen et al. — https://arxiv.org/abs/2303.17580
+- MetaTool — Huang et al. — https://arxiv.org/abs/2310.03128
+- NESTFUL — Basu et al. — https://arxiv.org/abs/2409.03797 ; https://github.com/IBM/NESTFUL
+- Tool-Star — Dong et al. — https://arxiv.org/abs/2505.16410
+- OctoTools — Lu et al. — https://arxiv.org/abs/2502.11271 ; https://octotools.github.io/
+- ToolRerank — Zheng et al. — https://arxiv.org/abs/2403.06551
+- ScaleMCP — https://arxiv.org/pdf/2505.06416
+- Semantic Tool Discovery (MCP) — https://arxiv.org/pdf/2603.20313
+- MCP-Zero — https://arxiv.org/html/2506.01056v3
+- Portkey MCP tool-filter — https://github.com/Portkey-AI/mcp-tool-filter
+
+**Part B — Iterative RAG:**
+- IRCoT — Trivedi et al. — https://arxiv.org/abs/2212.10509 ; https://github.com/StonyBrookNLP/ircot
+- Self-RAG — Asai et al. — https://arxiv.org/abs/2310.11511 ; https://github.com/AkariAsai/self-rag
+- FLARE — Jiang et al. — https://arxiv.org/abs/2305.06983 ; https://github.com/jzbjyb/FLARE
+- ReAct — Yao et al. — https://arxiv.org/abs/2210.03629
+- DSP — Khattab et al. — https://arxiv.org/abs/2212.14024 ; https://github.com/stanfordnlp/dspy
+- Adaptive-RAG — Jeong et al. — https://arxiv.org/abs/2403.14403
+- CRAG — Yan et al. — https://arxiv.org/abs/2401.15884
+- Self-Ask — Press et al. — https://arxiv.org/abs/2210.03350 ; https://ofir.io/self-ask.pdf
+- DecomP — Khot et al. — https://arxiv.org/abs/2210.02406

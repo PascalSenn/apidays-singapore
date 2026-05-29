@@ -1,390 +1,536 @@
-# Semantic `ISchemaSearchProvider` — OpenAI Embeddings + SQLite Vector Search
+# `/graphql/schema` — Semantic Schema-Slice Endpoint
 
-A drop-in alternative to HotChocolate's default `BM25SearchProvider` that ranks `__search` results with OpenAI embeddings and stores them in SQLite (`sqlite-vec`). Opt-in. Drop-in. Same contract as BM25, different ranker.
+A new HTTP endpoint on the HotChocolate Fusion gateway that returns the full composed SDL, or — when a `q` parameter is provided — a **sliced** SDL containing only the Query root fields semantically relevant to the natural-language query, plus the transitive type closure they need to remain valid GraphQL.
 
 ## 1. Problem
 
-HotChocolate's default `__search` is BM25 — a lexical inverted index over schema names and descriptions. BM25 nails exact matches (`User.email` → `User.email` at the top), but it misses intent queries that share no surface tokens with the schema text — *"find a user by their mail"* does not score `Query.userByEmail` highly unless the description happens to use the literal words *"by their mail"*.
+The Singapore gateway exposes a federated schema with ~50 types and ~150 fields across 10 subgraphs. Today, an LLM asking "where do I find PSI air-quality data for Bedok?" either:
 
-A semantic provider closes that gap. It embeds every searchable coordinate at warmup, embeds each query at request time, and ranks by cosine similarity. AI agents introspecting a schema get a far richer match for natural-language input — at the cost of an external API dependency, network latency on the query path, and persisted state. The provider must:
+- Loads the whole SDL into its context (wasteful, especially as the schema grows), or
+- Calls semantic introspection (`__search`, `__definitions`) iteratively to discover relevant pieces — N round-trips and an indexing/dedup burden on the agent itself.
 
-- Honor the existing `ISchemaSearchProvider` contract bit-for-bit (cursor format, score range, exception types, `pathsToRoot` semantics). A consumer flipping `BM25SearchProvider` → semantic provider should see the same shape of results back.
-- Be opt-in. BM25 stays the default; semantic ships in a separate package.
-- Persist embeddings across restarts and hot reloads keyed by a schema fingerprint, so re-embedding only happens when the schema actually changes.
-- Survive Fusion hot reload with no in-flight request churn.
-- Fail loudly on misconfiguration. No silent fallback to BM25 if the user opted in to semantic.
+The endpoint solves both: one HTTP GET, one round-trip, returns a focused, *valid* SDL the agent can drop straight into its prompt. The endpoint is also useful to humans (curl, IDE plugins) for the same reason.
+
+The corridor is narrow and the user has spelled it out:
+
+> NEW schema index — don't reuse the existing `SemanticSchemaSearchProvider`'s. Same embeddings per member. Store the Parent type in memory for traversal. On query: embed q → search → walk **path-to-root** → pick which Query root fields to include → emit SDL containing those root fields. For now, no per-field pruning inside chosen root return types.
+
+The plan must respect that corridor without painting us into a corner for the eventual v2 (per-field pruning).
 
 ## 2. Constraints pulled from the codebase
 
-Recorded so every decision below traces back to a real anchor.
+Every decision below traces back to one of these.
 
-1. **`ISchemaSearchProvider` is `ValueTask`-based with `CancellationToken`.** Cursor is opaque (`string?`). Scores are `[0,1]` or null. `SchemaSearchResult.Cursor` is per-result.
-2. **`BM25SearchProvider` is registered via `TryAddSingleton`** in Core (`SchemaBuilder.Setup.cs:608-613`) and Fusion (`FusionRequestExecutorManager.cs:411-416`). Our extension uses `services.Replace<ISchemaSearchProvider>(...)` to override cleanly.
-3. **`SchemaIndexer.Index(schema)`** (`HotChocolate.Types`, currently `internal`) emits `(SchemaCoordinate, name+" "+description)` documents *and* the reverse-adjacency map needed for `pathsToRoot`. Both are the seam to reuse.
-4. **`IRequestExecutorWarmupTask` with `ApplyOnlyOnStartup = false`** runs at executor build and again on every Fusion hot reload. Warmup blocks the executor becoming visible; in-flight requests on the prior executor continue under Fusion's grace-period dispose.
-5. **`SchemaFormatter.FormatAsString(schema, deterministicOpts)`** is the only stable schema fingerprint source. Configure with `OrderTypesByName=true`, `OrderFieldsByName=true`, `PrintSpecScalars=false`, `PrintSpecDirectives=false`.
-6. **`HotChocolate.Types.csproj` already grants `InternalsVisibleTo` to ~30 shipped NuGets** (`HotChocolate.AspNetCore`, `.Caching`, `.Data`, `.CostAnalysis`, etc.) — not just test projects. Adding ours follows precedent.
-7. **`Microsoft.Extensions.AI` is the .NET embedding-abstraction standard in 2026.** `IEmbeddingGenerator<string, Embedding<float>>` is implemented by `Microsoft.Extensions.AI.OpenAI`, `.AzureOpenAI`, `.Ollama`, and community providers. Hardcoding the raw `OpenAI` SDK locks out every non-OpenAI deployment.
-8. **`Microsoft.Extensions.VectorData` is GA on the 10.x line (current 10.6.0, May 2026).** `VectorStoreCollection<TKey,TRecord>` is the .NET vector-store standard. Reinventing a custom three-method interface for it post-GA is hard to justify.
-9. **`sqlite-vec` has no first-class single NuGet** for native binaries as of mid-2026. The connector packages (`Microsoft.SemanticKernel.Connectors.SqliteVec` — pending rename to `Microsoft.Extensions.VectorData.SqliteVec`) handle the SQL, but binary distribution is on us.
+1. **HotChocolate 16 schemas are immutable.** `ISchemaDefinition` exposes types/fields read-only. Modifying a schema means parsing its SDL into a `DocumentNode` (via `Utf8GraphQLParser`), rewriting AST, and printing. There is no built-in subset/projection API. (HC scout, §1, §5.)
+2. **`SyntaxRewriter` is the canonical AST-mutation seam.** Override `RewriteObjectTypeDefinition`, `RewriteInterfaceTypeDefinition`, etc. Return `null` to drop a node. Built-in spec scalars and the introspection schema are already filtered by `schema.ToString()`. (HC scout, §4–5.)
+3. **`SchemaIndexer.Index(schema)` already produces tuned chunk text** per type/field/edge plus a reverse-adjacency map. ~80% of its 593 lines is shared text-formatting that any new chunker would want. Copying it wholesale is bad reuse. (`SchemaIndexer.cs`, minimal-review §6.)
+4. **`SchemaIndexer.BuildEdgeChunk` contains a stray `Console.WriteLine` (line 229)** — pre-existing bug. The new index doesn't emit edge chunks, so we sidestep it; the bug should be filed but isn't ours to fix in this PR.
+5. **`IRequestExecutor.Schema` is the live composed schema at request time.** Injectable into minimal-API handlers. Fusion hot-reload swaps executors atomically; per-request `executor.Schema` is always coherent. (Gateway scout, §2–3.)
+6. **The `/graphql/schema` route does not collide with `MapGraphQL()`.** HC's GraphQL middleware claims only `/graphql`, `/graphql/ws`, and IDE assets — not arbitrary subpaths. (Gateway scout, §1.)
+7. **The gateway's only registered `VectorStore` is `InMemoryVectorStore`.** It implements predicate filtering as post-filter scans, not native ANN pushdown. Claims of "filter pushdown wins" on this store are phantom; the value of indexed columns here is *correctness and forward compatibility* (when a real vec store is plugged in later), not v1 performance. (Two-stage review, §3.)
+8. **`IEmbeddingGenerator<string, Embedding<float>>` and `VectorStore` are already DI-registered singletons** (when `OPENAI_API_KEY` is present). Sharing them with the new index is not "reusing the index" — it's reusing the embedding client and vector-store host. The user's "NEW index" requirement means a separate **collection**, separate **records**, separate **snapshot**, separate **warmup task**. (Existing-index scout, §2.)
+9. **Fusion composed schemas do NOT carry `@key` or `@id` directives.** Verified in `src/Gateway/schema.graphqls` — only `@specifiedBy` on scalars. Any "force-keep identity fields" heuristic based on those directives is inert in this codebase. (Two-stage review, §5.)
+10. **`SchemaFingerprinter.ComputeFingerprint(schema)` currently hashes `schema.ToString()`** (`SchemaFingerprinter.cs`). The slicer uses the same SDL string source for fingerprinting, fallback output, and cached-AST parsing so snapshot checks compare like with like. If a deterministic formatter is introduced later, fingerprinting and parsing must switch together.
 
-## 3. The four approaches we considered (and what we took from each)
+## 3. The three approaches we considered
 
-Four architects proposed competing designs; each was cross-reviewed. Detailed write-ups live in `.work/plan/`. Summary:
+Three architects proposed variants; each was cross-reviewed by the others. Detailed write-ups live in `.work/plan/`.
 
-| Approach | Bet | Why we kept it / dropped it |
-|---|---|---|
-| **A — sqlite-vec + persistent fingerprinted cache, OpenAI SDK direct** | Performance over portability; persist by default | **Kept:** persistence-by-default keyed by fingerprint; atomic `Interlocked.Exchange` snapshot swap with grace-period dispose; explicit failure modes. **Dropped:** hardcoded OpenAI SDK (closes off Azure / Ollama / on-prem); silent `FallbackToBM25=true` default (footgun); under-specified vec0 DDL (mixed column types + default L2 metric). |
-| **B — MEAI + in-memory cosine, optional SQLite cache** | Portability over persistence; SIMD scan over `float[]` | **Kept:** commit to `IEmbeddingGenerator` as the abstraction; in-memory store as a useful test vehicle. **Dropped:** inverts the user's stated requirement (SQLite as primary search index, not a persistence-only cache); re-embeds on every hot reload by default; doesn't handle hot-swap atomicity. |
-| **C — Hybrid BM25 + embedding rerank with RRF fusion** | Combine lexical and semantic for best-of-both | **Dropped entirely.** Scope creep — user asked for semantic search, not a fused ranker. Requires public-API changes to BM25 internals. Latency is dominated by the OpenAI embed call regardless, so the BM25 channel adds complexity for marginal gain on the typical query mix. Hybrid is best shipped later as a composition wrapper *on top of* a clean semantic provider, not as the v1 deliverable. |
-| **D — Two-axis `IEmbeddingGenerator` × `IVectorStore` orchestrator** | Pluggability at both seams; one orchestrator, swappable parts | **Kept:** the orchestrator shape; the fluent `.UseOpenAI() / .UseSqliteStore()` builder; the symmetric Fusion extension. **Dropped:** custom `IVectorStore` interface (reinvents `VectorStoreCollection`, which is now GA); hand-waved warmup failure mode; hand-waved registration-time validation. |
+| Approach | Bet | What survived | What was cut |
+|---|---|---|---|
+| **Minimal** — one embed, top-K, fold to root via precomputed anchors, AST rewrite | Trust cosine; defer machinery until measured need | The **shape**: embed once → search → fold → AST rewrite → live-schema closure. The atomic snapshot swap. The fallback-to-full-SDL behavior. | `RootAnchors` denormalized onto vector records (sync bug source). Hard-coded magic numbers (`0.55`, K=40, N≤8). Wholesale copy of `SchemaIndexer.cs`. AST-cache punted. |
+| **Weighted Vote** — multi-path votes per hit with depth decay and pathRank | Aggregate consensus across overlapping paths | Nothing structurally; the path-precompute-at-warmup *idea* informs how we shape the snapshot (paths are computed once, not per request). | The vote formula (`1/√depth` × `RootBoost` × `pathRank`) — undefended magic. `MaxPathLength=6` would silently break on Relay-style connection chains. Worked example actually demotes the most lexically-obvious root. Adds machinery that hides whether the *real* signal — fold-to-root — was sufficient. |
+| **Two-stage, future-ready** — Stage 1 root selection, Stage 2 disabled per-type pruning behind a strategy interface | Pay the abstraction cost now, save it later | The `ParentTypeName` indexed column (cheap, future-friendly even if pushdown is phantom today). The fallback-mode response header. The honest "warmup not complete → full SDL, don't 503" rule. | The `IPruningStrategy` + `NoPruning` + keyed services + env-var/query-param toggle: five abstractions to ship a one-liner. `TypeIdentityFields` heuristic — inert (constraint #9). Primary "Stage 1 only Field-only-Query" sweep — when it loses, the fallback **is** the minimal approach, so the optimization adds value only when it both wins *and* deep-field signal would mislead — never demonstrated. |
 
-The synthesis: **D's shape + A's persistence and atomicity + MEAI's GA `VectorStoreCollection` instead of a custom interface.**
-
-Detailed criticism that drove the synthesis:
-- `.work/plan/review-sqlite-vec-persistent.md`
-- `.work/plan/review-meai-inmemory.md`
-- `.work/plan/review-hybrid-rerank.md`
-- `.work/plan/review-two-axis.md`
-- `.work/plan/final-review.md` (against this synthesized plan)
-- `.work/plan/devils-advocate.md` (against this synthesized plan)
-
-The devil's-advocate review of this plan made two points we acted on: the cursor design was over-engineered (we now match BM25's 4-byte cursor), and the warmup failure default deserved a strong defense (it's there in §7). Its broader objection — "ship a sample, not a feature" — is noted; the user explicitly asked for a provider implementation.
+The synthesis: **Minimal's shape + targeted fixes from both critiques.** Drop the denormalized `RootAnchors` (compute in-memory only). Keep `ParentTypeName` and `IsRootChild` indexed on the record as cheap forward-compat. Expose the magic numbers as `SchemaSliceOptions`. Refactor shared text-builders out of `SchemaIndexer` instead of copying it. Cache the parsed `DocumentNode` keyed by fingerprint. Enumerate edge cases. Skip the `IPruningStrategy` abstraction — the seam can be added later without changing record shape.
 
 ## 4. Architecture
 
 ```
-                       ┌─────────────────────────────────────────────────────┐
-                       │              ISchemaSearchProvider                  │
-                       │                                                     │
-                       │       SemanticSchemaSearchProvider                  │
-                       │       (single implementation)                       │
-                       │                                                     │
-                       │   • EnsureIndexAsync(ct)   ← from warmup task       │
-                       │   • SearchAsync(...)        ← per request           │
-                       │   • GetPathsToRootAsync()   ← in-memory BFS         │
-                       │                                                     │
-                       │   _snapshot : volatile SchemaIndexSnapshot          │
-                       │     ├ Fingerprint  (string)                         │
-                       │     ├ ReverseMap   (for pathsToRoot)                │
-                       │     ├ Collection   (bucket bound to model+dims)     │
-                       │     └ FrozenOptions (snapshotted at build time)     │
-                       └────────┬───────────────────────────────┬────────────┘
-                                │                               │
-              MEAI 10.x         │                               │ MEAI VectorData 10.x
-                                ▼                               ▼
-        ┌────────────────────────────────────┐   ┌──────────────────────────────────────┐
-        │ IEmbeddingGenerator<string,        │   │ VectorStoreCollection<               │
-        │   Embedding<float>>                │   │    string, SchemaEmbeddingRecord>    │
-        │                                    │   │                                      │
-        │ Implementations (user-picked):     │   │ Implementations (user-picked):       │
-        │   OpenAI (default .UseOpenAI())    │   │   SqliteVec (default .UseSqliteStore)│
-        │   AzureOpenAI, Ollama, anything    │   │   InMemory (default tests/AOT)       │
-        │   else MEAI ships                  │   │   Qdrant / Postgres / Cosmos / …     │
-        └────────────────────────────────────┘   └──────────────────────────────────────┘
+                ┌─────────────────────────────────────────────────────────────────┐
+                │                  /graphql/schema endpoint                       │
+                │                                                                 │
+                │   GET /graphql/schema           → executor.Schema.ToString()    │
+                │   GET /graphql/schema?q=<text>  → SchemaSliceProvider.SliceAsync│
+                └───────────────┬─────────────────────────────────────────────────┘
+                                │
+                                ▼
+                ┌─────────────────────────────────────────────────────────────────┐
+                │             SchemaSliceProvider (singleton)                     │
+                │                                                                 │
+                │   _snapshot : volatile SchemaSliceIndexSnapshot                 │
+                │     ├ Fingerprint                                               │
+                │     ├ Collection           ← VectorStoreCollection<string,Rec>  │
+                │     ├ ParsedDocument       ← cached AST of full SDL (lazy)      │
+                │     ├ RootTypeNames                                             │
+                │     ├ CoordinateToParent   ← Frozen Coordinate → ParentType    │
+                │     ├ TypeToFields         ← Frozen TypeName  → declared fields │
+                │     ├ TypeAnchors          ← Frozen TypeName  → anchoring root  │
+                │     │                                            fields (Query) │
+                │     ├ CoordinateAnchors    ← Frozen Coordinate → anchoring root │
+                │     │                                            fields (Query) │
+                │     └ FrozenOptions                                             │
+                │                                                                 │
+                │   EnsureIndexAsync(schema, ct)   ← from warmup                  │
+                │   SliceAsync(schema, q, ct) → SliceResult                       │
+                └───────────────┬─────────────────────────────────┬───────────────┘
+                                │                                 │
+   shared with existing index   │                                 │ new
+                                ▼                                 ▼
+        ┌────────────────────────────────┐   ┌──────────────────────────────────────┐
+        │ IEmbeddingGenerator<string,    │   │ VectorStoreCollection<               │
+        │   Embedding<float>>            │   │   string, SchemaSliceEmbeddingRecord>│
+        │   (singleton, OpenAI default)  │   │                                      │
+        └────────────────────────────────┘   │ collection name:                     │
+                                             │   "hc_schema_slice__{dims}"          │
+                                             │                                      │
+                                             │ shares the same VectorStore singleton│
+                                             │ as hc_embeddings__{dims} but with a  │
+                                             │ separate, namespaced collection      │
+                                             └──────────────────────────────────────┘
 
-                       ┌─────────────────────────────────────────────────────┐
-                       │   SemanticSearchWarmupTask                          │
-                       │     : IRequestExecutorWarmupTask                    │
-                       │     ApplyOnlyOnStartup = false                      │
-                       └────────────────────────────────────┬────────────────┘
-                                                            │
-                                                            ▼
-                       ┌─────────────────────────────────────────────────────┐
-                       │   SchemaIndexer.Index(schema)  (HC.Types, internal) │
-                       │   SchemaFingerprinter           (this package)      │
-                       └─────────────────────────────────────────────────────┘
+        ┌────────────────────────────────────────────────────────────────────────┐
+        │  SchemaSliceWarmupTask : IRequestExecutorWarmupTask                    │
+        │    ApplyOnlyOnStartup = false                                          │
+        │    failure mode: log + degrade (endpoint returns full SDL until warm)  │
+        └────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 4.1 Why these specific shapes
 
-- **One orchestrator, two swap points.** `SemanticSchemaSearchProvider` is the only `ISchemaSearchProvider` implementation we ship. The swap points are MEAI's `IEmbeddingGenerator<,>` (any provider) and MEAI's `VectorStoreCollection<,>` (any store). 80% of users wire `OpenAI + SqliteVec` and never see the abstractions. The 20% who run Ollama-offline-dev / Qdrant-in-prod / Azure-OpenAI-on-managed-identity pay no extra cost because nothing about the orchestrator changes.
-- **No custom `IVectorStore` interface.** Approach D proposed one; the review rejected it after VectorData hit GA. We use the standard types and ship one record type:
-  ```csharp
-  internal sealed class SchemaEmbeddingRecord
-  {
-      [VectorStoreKey]                    public required string Id          { get; init; }   // "{fingerprint}|{coordinate}"
-      [VectorStoreData(IsIndexed = true)] public required string Fingerprint { get; init; }
-      [VectorStoreData]                   public required string Coordinate  { get; init; }
-      [VectorStoreVector]                 public required ReadOnlyMemory<float> Embedding { get; init; }
-  }
-  ```
-- **Runtime dimensions handled at the collection level, not the attribute.** `[VectorStoreVector(Dimensions = 1536)]` is compile-time; our dimensions are runtime. We use MEAI's **fluent record-definition API** (`VectorStoreCollectionDefinition`) to build the definition with runtime dims, and we name the collection `hc_embeddings__{Hash(model)}__{dims}` so different `(model, dims)` configurations never share a bucket. Each bucket is its own KNN namespace; a query-vector dimension mismatch becomes a clean "collection not found" rather than silent garbage.
-- **Atomic snapshot swap.** The provider holds a single `SchemaIndexSnapshot` reference; warmup builds a new one off-thread and swaps with `Interlocked.Exchange`. The old snapshot is `Dispose()`d after a 30 s grace period so in-flight queries finish. Reads use `Volatile.Read` — no lock on the hot path.
-- **Options frozen into the snapshot.** Final review caught this: `ScoreNormalization` and other options could change at runtime via `IOptionsMonitor`. We snapshot them at warmup so a query's behavior stays consistent for the lifetime of its snapshot. Cursor encoding does not depend on options, so config reload never invalidates outstanding cursors.
+- **One provider, one snapshot, atomic swap.** Mirrors the existing `SemanticSchemaSearchProvider` pattern bit-for-bit. `Interlocked.Exchange` + grace-period dispose of the old snapshot. No locks on the read path — `volatile` reads are sufficient.
+- **Anchors are *in-memory only*.** This is the structural fix to minimal's `RootAnchors`-on-record gotcha. Vector records store *content-derived* data (text, hash, embedding, parent name, kind). Topology-derived data (anchors, path-to-root, type closure) lives on the snapshot, computed once from the live schema during warmup. Re-running warmup on hot reload rebuilds them; no chance of stale anchors on cached records.
+- **`ParentTypeName` is on the record AND indexed**, even though `InMemoryVectorStore` doesn't push down filters today. Three reasons: (a) the column costs ~30 bytes/record × ~700 records = trivial; (b) the moment someone swaps to a real vec store (Postgres, Qdrant, sqlite-vec), the filter becomes a real speedup with zero migration; (c) it makes the record self-describing for debugging.
+- **`IsRootChild` is also on the record** but *not* sold as a hot-path optimization. Useful for filtered debugging searches ("show me what's matching `User.email` for q='login'") and for a future v2 that wants to bias retrieval.
+- **Cached `DocumentNode` on the snapshot.** Parsing the full SDL on every `?q=` request costs 50–200ms on a non-trivial schema. The snapshot owns a `Lazy<DocumentNode>` initialized from `Schema.ToString()`. First request pays; subsequent requests rewrite a clone.
+- **Shared `IEmbeddingGenerator`, shared `VectorStore`, separate collection.** Honors the user's "NEW index" requirement (collection + records + snapshot are new) while not duplicating infrastructure (embedder + store host). The new index is opt-in alongside the existing one: if `OPENAI_API_KEY` is present, register both.
 
-### 4.2 Public API
+### 4.2 The record
 
 ```csharp
-builder.AddGraphQLServer()
-    .AddSemanticSchemaSearch(o =>
-    {
-        o.WarmupFailureMode  = WarmupFailureMode.ThrowAndFailExecutor;   // default
-        o.WarmupTimeout      = TimeSpan.FromSeconds(60);
-        o.MaxQueryLength     = 1024;                                      // mirrors BM25
-        o.ScoreNormalization = ScoreNormalization.TopRelative;            // default, matches BM25
-        o.BatchSize          = 64;                                        // inputs per embed request at warmup
-        o.MaxConcurrency     = 4;                                         // parallel batches at warmup
-    })
-        .UseOpenAI(c =>
-        {
-            c.ApiKey     = builder.Configuration["OpenAI:ApiKey"];        // or OPENAI_API_KEY env var
-            c.Model      = "text-embedding-3-small";
-            c.Dimensions = 1536;                                           // 512 reduces cost ~3x
-        })
-        .UseSqliteStore("Data Source=schema-embeddings.db");
+internal sealed class SchemaSliceEmbeddingRecord
+{
+    [VectorStoreKey]                       public required string Id           { get; init; }   // "F|Query.user", "T|User", "I|UserFilter.email"
+    [VectorStoreData(IsIndexed = true)]    public required string Fingerprint  { get; init; }
+    [VectorStoreData(IsIndexed = true)]    public required string Kind         { get; init; }   // "Type" | "Field" | "InputField" | "EnumValue"
+    [VectorStoreData(IsIndexed = true)]    public required string ParentTypeName { get; init; } // "Query" for Query.foo; "User" for User.email; "User" for type chunk of User
+    [VectorStoreData(IsIndexed = true)]    public required bool   IsRootChild  { get; init; }   // true iff ParentTypeName is a root (Query)
+    [VectorStoreData]                      public required string Coordinate   { get; init; }   // "Query.user", "User.email", "User"
+    [VectorStoreData]                      public required string Text         { get; init; }   // the embedded text
+    [VectorStoreData]                      public required string TextHash     { get; init; }   // xxHash64 of Text — drives incremental re-embed
+    [VectorStoreVector(SchemaSliceDefaults.DefaultDimensions)]
+                                            public required ReadOnlyMemory<float> Embedding { get; init; }
+}
 ```
 
-`.UseOpenAI(...)` and `.UseSqliteStore(...)` are required. Validation runs at registration time via an `IValidateOptions<>` that fails fast on missing slots — not at first request. Alternative wirings (no orchestrator change):
+Justifications:
 
+- `Id` — deterministic from `(Kind, Coordinate)`. Enables stable upsert across fingerprints; `TextHash` mismatch triggers re-embed, otherwise reused.
+- `Fingerprint` — indexed; every query filters by it to ignore records from stale generations during the swap window.
+- `Kind`, `ParentTypeName`, `IsRootChild` — indexed scalar columns. Cheap. Forward-compatible with future filtered searches. No staleness risk because these are functions of *content*, not graph topology.
+- `Coordinate`, `Text`, `TextHash`, `Embedding` — obvious. The attribute uses the default dimension constant as the reflection marker needed by the in-memory store; the runtime `VectorStoreCollectionDefinition` still passes the configured `options.Dimensions`.
+- **No `RootAnchors`** — moved to the snapshot.
+- **No `EdgeChunk`** records — they're noise for slicing; the existing indexer's edge chunks improve retrieval recall for certain phrasings but the snapshot's `CoordinateAnchors` map serves the same role here.
+
+### 4.3 The snapshot's in-memory maps
+
+| Map | Type | Built from | Used by |
+|---|---|---|---|
+| `RootTypeNames` | `FrozenSet<string>` | `schema.QueryType.Name` (+ mutation/sub if we later extend) | Anchor compute, rewriter |
+| `CoordinateToParent` | `FrozenDictionary<string, string>` | Walk types and fields | Closure walks |
+| `TypeToFields` | `FrozenDictionary<string, FrozenSet<string>>` | Walk types | Rewriter (skip re-walk of live schema for in-closure type bodies) |
+| `TypeAnchors` | `FrozenDictionary<string, FrozenSet<string>>` | Forward BFS from each `Query.X` through return/arg types, recording the visited type → `{ "Query.X" }` | Rolling up deep hits |
+| `CoordinateAnchors` | `FrozenDictionary<string, FrozenSet<string>>` | Same BFS; record visited coordinates → `{ "Query.X" }`. For coord = root field, anchors = `{ self }` | Rolling up hits |
+| `ReverseMap` | `FrozenDictionary<string, SchemaCoordinate[]>` | Same as existing `SchemaIndexer` | Last-resort `FindPathsToRoot` if `CoordinateAnchors` misses |
+| `ParsedDocument` | `Lazy<DocumentNode>` | `Utf8GraphQLParser.Parse(schema.ToString())` — initializer captures the snapshot's intended schema | Rewriter |
+
+Snapshot also exposes one method:
 ```csharp
-// Azure OpenAI with managed identity
-.UseAzureOpenAI(c => { c.Endpoint = "..."; c.Deployment = "embed-3-small"; c.Credential = new DefaultAzureCredential(); })
-.UseSqliteStore("...");
-
-// Offline dev with Ollama + in-memory
-.UseEmbeddingGenerator(sp => sp.GetRequiredKeyedService<IEmbeddingGenerator<string,Embedding<float>>>("ollama"))
-.UseInMemoryStore();
-
-// Host already has MEAI VectorStore wired (e.g. Qdrant)
-.UseOpenAI(...)
-.UseVectorStore(sp => sp.GetRequiredService<VectorStore>())
+public List<SchemaCoordinatePath> FindPathsToRoot(SchemaCoordinate c, int maxPaths, CancellationToken ct);
 ```
+Identical algorithm to the existing `SchemaIndexSnapshot` — used only when `CoordinateAnchors` is empty for a hit (defensive fallback).
 
-Fusion symmetry: `HotChocolate.Fusion.Search.Semantic` exposes the same builder on the gateway builder; same `services.Replace<ISchemaSearchProvider>` pattern; same warmup task; same hot-reload semantics.
+The forward-BFS that computes anchors and the BFS that computes type closure walk the same graph in the same direction. Both go through a single `SchemaForwardWalker` helper to avoid drift — one visited-set policy, one set of edge rules (return types, arg input types, interface implementations, union members). Anchor BFS is one-per-root-field accumulating into maps; closure BFS is one-per-request seeded with chosen root fields.
+
+Memory cost: single-digit MB at worst.
 
 ## 5. Request flow
 
 ### 5.1 Warmup (executor build + Fusion hot reload)
 
 ```
-SemanticSearchWarmupTask.WarmupAsync(executor, ct)
+SchemaSliceWarmupTask.WarmupAsync(executor, ct)
     │
     ▼
-SemanticSchemaSearchProvider.EnsureIndexAsync(ct)
+SchemaSliceProvider.EnsureIndexAsync(schema, ct)
     │
-    ├─ schema      = executor.Schema
-    ├─ docs, rmap  = SchemaIndexer.Index(schema)                        [existing in HC.Types]
-    ├─ fingerprint = "v1:" + XxHash64Hex(SchemaFormatter.FormatAsString(schema, deterministic))
-    ├─ bucketName  = $"hc_embeddings__{Hash(model)}__{dims}"
-    ├─ collection  = vectorStore.GetCollection<string, SchemaEmbeddingRecord>(bucketName, definition)
+    ├─ fingerprint = SchemaFingerprinter.ComputeFingerprint(schema)
+    │
+    ├─ if fingerprint == _snapshot?.Fingerprint: return                    [idempotent]
+    │
+    ├─ chunks       = SchemaSliceChunker.Build(schema)                     [uses SchemaChunkTextBuilder]
+    ├─ parentMap, typeFields, reverseMap = same builder pass
+    │
+    ├─ collection   = vectorStore.GetCollection<string, SchemaSliceEmbeddingRecord>(
+    │                     "hc_schema_slice__{dims}", definition)
     ├─ await collection.EnsureCollectionExistsAsync(ct)
     │
-    ├─ cacheHit = await collection.GetAsync(r => r.Fingerprint == fingerprint).AnyAsync(ct)
+    ├─ // incremental: reuse records whose Id matches AND TextHash matches; re-embed only the rest
+    ├─ Upsert(collection, chunks, fingerprint, ct)
+    │     - batched embed via IEmbeddingGenerator (BatchSize, MaxConcurrency from existing options)
+    │     - orphans (Fingerprint != current) → deleted
     │
-    ├─ if cacheHit:
-    │     metric.embedding_cache_hit.inc()
+    ├─ anchors      = ForwardBfsFromRoots(schema)                          [TypeAnchors + CoordinateAnchors]
     │
-    ├─ else:
-    │     // batch + parallelism + per-batch transaction so partial failure is resumable
-    │     toEmbed = await collection.GetAsync(r => r.Fingerprint == fingerprint)
-    │                                .Select(r => r.Coordinate)
-    │                                .ToHashSetAsync(ct)
-    │     todo    = docs.Where(d => !toEmbed.Contains(d.Coordinate.ToString())).ToList()
+    ├─ parsedDoc    = new Lazy<DocumentNode>(
+    │                     () => Utf8GraphQLParser.Parse(schema.ToString()))
     │
-    │     foreach batch in todo.Chunk(BatchSize):
-    │         vectors = await embedGen.GenerateAsync(batch.Texts, opts, ct)
-    │         records = Zip(batch, vectors).Select(toRecord(fingerprint))
-    │         await collection.UpsertAsync(records, ct)            // commits per batch
+    ├─ newSnapshot  = new SchemaSliceIndexSnapshot(
+    │                     fingerprint, collection, parsedDoc,
+    │                     parentMap, typeFields, anchors.TypeAnchors,
+    │                     anchors.CoordinateAnchors, reverseMap,
+    │                     frozenOptions)
     │
-    ├─ await retention.PruneOldFingerprintsAsync(collection, fingerprint, keep: 2, ct)
-    │
-    ├─ frozenOpts  = options.Snapshot()                                  // freeze for snapshot lifetime
-    ├─ newSnapshot = new SchemaIndexSnapshot(fingerprint, rmap, collection, frozenOpts)
-    ├─ old         = Interlocked.Exchange(ref _snapshot, newSnapshot)
+    ├─ old          = Interlocked.Exchange(ref _snapshot, newSnapshot)
     └─ if old is not null: _ = DisposeAfterGraceAsync(old, gracePeriod: 30s)
 ```
 
-The cache-miss path is **resumable across warmup failures**. If batch 30 of 50 fails on a network blip, the embedded rows for batches 1-29 are already committed. The next warmup walks `collection.GetAsync(r => r.Fingerprint == fp)` to find what's already done and only embeds the gap. This addresses a flaw the final review identified.
+Resumable across failures: if the embed step fails on batch 30 of 50, the first 29 are committed. On the next warmup the existing-record + TextHash reuse logic embeds only the gap.
 
-### 5.2 Query path
+Warmup-not-complete behavior at the endpoint: **return full SDL with `X-Schema-Slice-Mode: warming`**, not 503. The endpoint's contract is "give me schema relevant to `q` if possible, otherwise give me schema." A consumer that wanted to know we degraded reads the header.
 
-```
-SearchAsync(query, first, after, minScore, ct):
+`SchemaSliceWarmupTask` does **not** reuse `SemanticSchemaSearchOptions.WarmupFailureMode` because that option's existing default fails the executor and its fallback name is BM25-specific. `SchemaSliceOptions` owns slice-specific warmup knobs: `WarmupTimeout` and `FailExecutorOnWarmupError` (default `false`). With the default, warmup exceptions are logged and the previous snapshot (if any) remains active; host-shutdown cancellation still propagates.
 
-    1. validate query.Length <= snapshot.FrozenOpts.MaxQueryLength       → SearchQueryTooLargeException
-    2. snapshot = Volatile.Read(ref _snapshot)
-       if snapshot is null: throw InvalidOperationException("executor not warmed")   // defensive; warmup blocks visibility
-    3. decode `after` (Base64 of int32 offset)                            → InvalidSearchCursorException on malformed
-       offset = decoded value or 0
-    4. queryVec = (await embedGen.GenerateAsync(new[] { query }, opts, ct))[0].Vector
-    5. k = Math.Min(150, (offset + first) * 2 + 10)
-    6. hits = await snapshot.Collection.SearchAsync(
-                  queryVec, k,
-                  new VectorSearchOptions<SchemaEmbeddingRecord> {
-                      Filter = r => r.Fingerprint == snapshot.Fingerprint,
-                      Top = k,
-                  }, ct).ToListAsync(ct)
-    7. raw = hits.Select(h => (h.Record.Coordinate, Math.Max(0f, (float)h.Score)))   // clamp cosine to [0,1]
-    8. final = snapshot.FrozenOpts.ScoreNormalization switch {
-           TopRelative   => DivideByMax(raw, minScore),                  // matches BM25's contract
-           CosineAbsolute => raw.Where(r => r.Score >= (minScore ?? 0)),
-       }
-    9. page = final.Skip(offset).Take(first)
-   10. return page.Select((r, i) => new SchemaSearchResult(
-              new SchemaCoordinate(r.Coordinate),
-              r.Score,
-              cursor: EncodeCursor(offset + i + 1)))
-```
-
-Cursor is **`Base64(BitConverter.GetBytes(int32 offset))`** — identical encoding to BM25, four bytes. Final review and devil's advocate both flagged that a versioned/hashed cursor was over-engineering; BM25's design lets cursors survive harmlessly across hot reload (offset into the new ranking, which may differ but doesn't error). We adopt BM25-parity for true drop-in compatibility.
-
-### 5.3 `GetPathsToRootAsync`
-
-Identical to BM25's: BFS over `snapshot.ReverseMap`, capped at 5 shortest-first paths. Reuses the same internal helper. No OpenAI call, no vector-store call.
-
-## 6. Score normalization — `TopRelative` default
-
-The existing contract (research.md §5) and BM25 implementation establish **top result = 1.0**. Existing tests (`Core/test/Execution.Tests/SemanticIntrospectionTests.cs`, `Fusion/test/Fusion.AspNetCore.Tests/SemanticIntrospectionTests.cs`) assert this. A user flipping `BM25SearchProvider` → semantic must not see their `min_score = 0.7` filters silently change semantics. We default to `TopRelative` (raw cosine ÷ max raw cosine within the result set) for contract parity.
-
-`CosineAbsolute` (cosine similarity unclipped, except the `[-1,1] → [0,1]` step) is opt-in for callers who specifically want stable cross-query thresholds — typically AI agents tuning relevance. The devil's-advocate argued this should be the default for the "AI-agent introspection" use case; we disagree because the API contract has a documented invariant we shouldn't unilaterally redefine, and `CosineAbsolute` is a single-line opt-in for those who need it.
-
-## 7. Failure modes
-
-| Failure | When | Behavior |
-|---|---|---|
-| `IEmbeddingGenerator` throws at warmup | Cold cache miss, executor not yet live | `WarmupFailureMode`. Default `ThrowAndFailExecutor`: executor never goes live, host crashes / health check fails — loud. Alternative `DegradeToBM25WithLoudWarning`: log `LogLevel.Error`, emit `hotchocolate.semantic_search.degraded` OTel counter, install a BM25 fallback snapshot. **No silent fallback.** |
-| `IEmbeddingGenerator` throws on query | After successful warmup | Throw `EmbeddingProviderTransientException` mapped to GraphQL error with `extensions.code = "EMBEDDING_PROVIDER_UNAVAILABLE"`. Never mid-flight degrade to BM25 — that would silently change ranking for a single request. |
-| Wrong-dimensional vector returned | First embed result | Throw `EmbeddingDimensionMismatchException` (expected vs actual). Fast fail. |
-| `VectorStoreCollection` throws at warmup | Cold path | Honor `WarmupFailureMode`. Corrupt-file detection (`SQLITE_CORRUPT`) renames file to `<path>.corrupt.<unix>` and retries once with empty DB before giving up. |
-| `vec0` extension fails to load | Provider construction | Throw with actionable message: RID attempted, path searched, link to docs. No silent fallback. |
-| OpenAI API key missing | `BuildServiceProvider()` | `IValidateOptions<>` fails at registration time. App fails to start with "OpenAI:ApiKey not configured". |
-| Cancellation during warmup | Any await | Propagate `OperationCanceledException`. Partial state is discarded (no `Interlocked.Exchange` happens). Batches already upserted survive — next warmup resumes. |
-| Hot reload while warmup-1 still running | Two concurrent warmups | Both build; last `Interlocked.Exchange` wins; earlier snapshot disposed after grace period. |
-| Stale cursor after hot reload | User holds cursor across fingerprint change | Offset is still numerically valid — points into the new ranking. Same behavior as BM25 today. Documented. |
-| Multi-tenant (one process, many schemas) | Multiple executors built in same host | DI registration is per-executor; each gets its own provider singleton. Snapshots don't cross-contaminate. Vector-store *file* may be shared because every row carries its fingerprint and KNN is filtered. |
-
-The default `WarmupFailureMode.ThrowAndFailExecutor` will surprise some operators. The defense: a user who explicitly opts in to semantic search and silently runs on BM25 has a debugging nightmare on their hands. Loud failure surfaces config errors at the moment a deploy happens — not in production telemetry six hours later when ranking quality is "weird." For users who genuinely need degradation, `DegradeToBM25WithLoudWarning` is a one-line opt-in and emits an OTel counter so alerts can fire.
-
-## 8. Schema fingerprint
+### 5.2 Query path (`?q=<text>`)
 
 ```
-fingerprint = "v1:" + XxHash64Hex(
-    SchemaFormatter.FormatAsString(schema, deterministicOptions)
-)
+SchemaSliceProvider.SliceAsync(schema, q, ct)
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Validate q                                                   │
+│   - trim, normalize whitespace                               │
+│   - if length > MaxQueryLength → throw SearchQueryTooLarge   │
+│   - if empty after trim → return full SDL (Mode = "full")    │
+└──────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Snapshot check                                               │
+│   currentFingerprint = SchemaFingerprinter.ComputeFingerprint(schema)
+│   snapshot = _snapshot                                       │
+│   if snapshot is null OR snapshot.Fingerprint != currentFingerprint
+│       → return full SDL (Mode = "warming")                   │
+└──────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Embed q (one IEmbeddingGenerator call)                       │
+└──────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Vector search (Top-K = options.K, default 40)                │
+│   filter: r.Fingerprint == snapshot.Fingerprint              │
+└──────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Fold hits → per-root-field score                             │
+│   iterate hits in (Score desc, Coordinate asc) order         │
+│   for each hit h with similarity s:                          │
+│     if s < MinAbsoluteScore: break                           │
+│     anchors = snapshot.CoordinateAnchors[h.Coordinate]       │
+│              ?? FindPathsToRoot(h.Coordinate).Select(p=>p[0])│
+│     skip if empty                                            │
+│     for each rootField r in anchors (sorted ascending):      │
+│       rootScore[r] = max(rootScore[r], s)                    │
+│       rootHitCount[r] += 1                                   │
+└──────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Pick roots                                                   │
+│   if rootScore is empty → return full SDL (Mode = "no-hits") │
+│   sort by (rootScore desc, rootHitCount desc,                │
+│            coordinate.ToString() asc — deterministic tie)    │
+│   topScore = sorted[0].Score                                 │
+│   take prefix where Score >= topScore * MinRelativeScore     │
+│   cap at MaxRootFields                                       │
+│   guarantee at least 1                                       │
+└──────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Build closure                                                │
+│   seed = chosen root fields' return types + arg input types  │
+│   BFS forward (visited-set, no depth cap):                   │
+│     - output object/interface field return types             │
+│     - argument input types on every kept output field         │
+│     - interfaces implemented by any kept object type          │
+│     - interface implementations of any in-closure interface  │
+│     - union member types                                     │
+│     - enum (leaf)                                            │
+│     - input object field types                               │
+│     - non-builtin scalars (leaf)                             │
+│   collect usedDirectiveNames from kept nodes                 │
+│   add directive-definition argument types to closure         │
+│   final reachableTypeNames = closure after directive args    │
+└──────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Rewrite                                                      │
+│   doc = snapshot.ParsedDocument.Value  (cached AST clone)    │
+│   rewriter = new SchemaSliceRewriter(                        │
+│       queryFieldsToKeep, reachableTypeNames,                 │
+│       usedDirectiveNames, snapshot.RootTypeNames)            │
+│   sliced = rewriter.Rewrite(doc)                             │
+│   return new SliceResult(                                    │
+│       Sdl: sliced.ToString(indented: true),                  │
+│       Mode: "sliced",                                        │
+│       Roots: chosen root field names,                        │
+│       HitCount: hits.Length)                                 │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-`deterministicOptions = new SchemaFormatterOptions { OrderTypesByName=true, OrderFieldsByName=true, PrintSpecScalars=false, PrintSpecDirectives=false }`.
+### 5.3 Aggregation rules — defended
 
-The `"v1:"` prefix is a scheme version. If we later change *what* feeds into the hash (e.g. include argument signatures in the indexed text), we bump to `"v2:"`. The retention policy evicts entries with mismatched scheme prefixes at the next warmup — clean migration story.
+- **Per-root score = max of hit similarities anchoring that root, hit count as deterministic tiebreaker, coordinate string as final tiebreaker.** "Max" because we trust cosine; sums/means bias toward broad subgraphs. The deterministic final tiebreaker matters — without it, two roots with identical (score, count) would resolve in dictionary iteration order, producing non-deterministic responses across processes and warmups (raised by minimal's reviewer §2). Hits are iterated in a deterministic order (score desc, coordinate asc) so that the `max` operation produces the same result regardless of vector-search return order.
+- **`MinAbsoluteScore` (default 0.25) is the floor**, applied before any folding. Defends against the "off-topic q + one stray weak hit triggers a bad slice" failure mode raised by weighted-vote's reviewer §11. If no hit clears `MinAbsoluteScore`, fall through to `no-hits`.
+- **`MinRelativeScore` (default 0.55) cuts the long tail** *after* `MinAbsoluteScore`. Defended for the same reason BM25's top-relative normalization (existing `ScoreNormalization.TopRelative`) does: absolute cosine thresholds are not portable across embedding models. Exposed as a config knob.
+- **`MaxRootFields` (default 8) is a hard cap.** Defends against pathological queries that match a few hundred coordinates weakly. Exposed.
+- **Always include at least 1 if anything matched.** Calibrated for the LLM use case: a slice with one root field is more useful than the full SDL when the q was specific.
+- **`K=40`** for vector search. No pagination; this is one-shot. Larger K gives more hits to fold but adds noise. 40 is a defensible middle (~3× `MaxRootFields × averageAnchorsPerHit`). Exposed.
 
-Model name and dimensions are **not** in the fingerprint. They're encoded in the *collection name* (`hc_embeddings__{Hash(model)}__{dims}`), which gives stronger isolation: two `(model, dims)` configurations never share a `vec0` virtual table, so a query vector can't be cosine-compared against an incompatible bucket.
+### 5.4 Edge cases enumerated (raised by minimal's reviewer §7)
 
-## 9. Code reuse from `HotChocolate.Types`
+| Case | Behavior |
+|---|---|
+| `q` empty after trim | Full SDL, `Mode: "full"` |
+| `q` exceeds `MaxQueryLength` | 400 with `SearchQueryTooLarge` problem |
+| Snapshot null (warming) | Full SDL, `Mode: "warming"` |
+| Snapshot fingerprint does not match the request's live schema | Full SDL, `Mode: "warming"`; avoids slicing a hot-reloaded schema with stale topology. |
+| Vector search returns 0 hits | Full SDL, `Mode: "no-hits"` |
+| All hits have empty anchor set (only mutation/sub anchors) | Full SDL, `Mode: "no-query-anchors"` |
+| Single hit with single anchor | Slice contains exactly one root field; closure may still be large — that's intended ("for now") |
+| Embedding call fails | Catch, log, full SDL, `Mode: "embed-failed"` — never 5xx the endpoint |
+| Snapshot swap mid-request | The request holds the snapshot captured after the fingerprint check. If the live schema had already changed, the mismatch path above would have returned full SDL; otherwise the old snapshot is coherent for that request and disposed after the grace period. |
+| Schema with cycles (`User.followers: [User]`) | Closure BFS uses a visited-set on type names — natural cycle break. No depth cap needed because the visited-set bounds the walk to O(types). |
+| Deep schemas (Relay connections: `Connection → edges → node → ...`) | The closure walk doesn't have a path-length cap (raised by weighted-vote's reviewer §3 against that approach's `MaxPathLength=6`). We're not enumerating paths; we're walking the type graph. No issue. |
+| `q` with newlines/special chars | Trimmed and whitespace-normalized; passed verbatim to the embedder. |
 
-Two things to share with BM25:
-- `SchemaIndexer.Index(schema)` — the schema walker that emits documents and the reverse adjacency map.
-- The `pathsToRoot` BFS helper.
+## 6. SDL emission — the rewriter
 
-Both are currently `internal` in `HotChocolate.Types`. We add `InternalsVisibleTo("HotChocolate.Types.Search.Semantic")` — the same pattern already in use for ~30 other shipped NuGets in this repo (verified). No new public API.
+```csharp
+internal sealed class SchemaSliceRewriter : SyntaxRewriter
+{
+    public SchemaSliceRewriter(
+        HashSet<string> queryFieldsToKeep,         // field names declared on Query
+        HashSet<string> reachableTypes,            // type names to keep
+        HashSet<string> usedDirectiveNames,        // populated in a first pass
+        string queryTypeName);
 
-If a maintainer prefers a narrow public seam, the fallback is to extract `public static class SchemaSearchIndexing.Index(...)` returning a public `SchemaIndexResult` record. Both options are mechanical; `InternalsVisibleTo` is preferred because it matches existing patterns and ships fewer publicly-stable surfaces.
-
-## 10. Package layout
-
-```
-src/HotChocolate/Core/src/Types.Search.Semantic/                 [NEW]
-  HotChocolate.Types.Search.Semantic.csproj
-    PackageRefs:
-      Microsoft.Extensions.AI                                    (abstractions only)
-      Microsoft.Extensions.VectorData.Abstractions
-    ProjectRefs:
-      HotChocolate.Types                                         (InternalsVisibleTo grant)
-      HotChocolate.Types.Abstractions
-      HotChocolate.Execution.Abstractions
-  Provider/
-    SemanticSchemaSearchProvider.cs
-    SchemaIndexSnapshot.cs
-    SchemaEmbeddingRecord.cs
-    SchemaFingerprinter.cs
-    SemanticSearchWarmupTask.cs
-    Cursor.cs                                                    (4-byte offset, BM25-parity)
-  Configuration/
-    SemanticSchemaSearchOptions.cs
-    WarmupFailureMode.cs
-    ScoreNormalization.cs
-    ISemanticSchemaSearchBuilder.cs
-    SemanticSchemaSearchBuilder.cs
-    SemanticSchemaSearchServiceCollectionExtensions.cs           (.AddSemanticSchemaSearch)
-    SemanticSchemaSearchValidator.cs                             (IValidateOptions<>)
-  Retention/
-    RetentionPolicy.cs
-
-src/HotChocolate/Core/src/Types.Search.Semantic.OpenAI/          [NEW]
-  PackageRefs: Microsoft.Extensions.AI.OpenAI
-  OpenAIEmbeddingExtensions.cs                                   (.UseOpenAI, .UseAzureOpenAI)
-
-src/HotChocolate/Core/src/Types.Search.Semantic.Sqlite/          [NEW]
-  PackageRefs: Microsoft.Extensions.VectorData.SqliteVec
-               (currently named Microsoft.SemanticKernel.Connectors.SqliteVec — pin at impl time)
-  SqliteVectorStoreExtensions.cs
-  runtimes/{linux-x64,linux-arm64,linux-musl-x64,osx-x64,osx-arm64,win-x64,win-arm64}/native/
-    vec0.{so,dylib,dll}                                          (seven RIDs)
-
-src/HotChocolate/Fusion/src/Fusion.Search.Semantic/              [NEW]
-  FusionSemanticSchemaSearchExtensions.cs                        (mirror builder on Fusion side)
-
-test/                                                            [NEW test projects]
-  HotChocolate.Types.Search.Semantic.Tests/
-    FakeEmbeddingGenerator.cs                                    (deterministic hash → vector)
-    SemanticSchemaSearchProviderTests.cs
-    SchemaFingerprinterTests.cs
-    CursorTests.cs
-    WarmupFailureModeTests.cs
-    HotReloadSwapTests.cs                                        (incl. Windows file-lock case)
-  HotChocolate.Types.Search.Semantic.Sqlite.Tests/
-    SqliteSchemaTests.cs                                         (dumps DDL, asserts auxiliary + cosine)
-    SqliteRetentionTests.cs
-    NativeBinaryLoadTests.cs                                     (per-RID, skipped if binary absent)
-  HotChocolate.Fusion.Search.Semantic.Tests/
-    FusionSemanticSearchTests.cs                                 (HTTP-driven, mirrors existing pattern)
+    public DocumentNode Rewrite(DocumentNode document);
+}
 ```
 
-Three runtime packages + one Fusion symmetry package. The split is justified by dependency cost: a user picking Ollama doesn't pay for `Microsoft.Extensions.AI.OpenAI`; a user picking in-memory or Qdrant doesn't pay for `vec0` native-binary distribution. Devil's advocate argued for one package; we keep three because the dependency-cost separation is real and the cross-package surface is small.
+Rules:
 
-## 11. Native binary distribution
+| AST node | Rule |
+|---|---|
+| `ObjectTypeDefinitionNode` named `queryTypeName` | Keep; filter `.Fields` to those in `queryFieldsToKeep`. Drop if empty. |
+| `ObjectTypeDefinitionNode` named Mutation/Subscription type | **Drop entirely in v1.** Future v2 knob: `?include=mutations`. |
+| Other `ObjectTypeDefinitionNode` | Keep iff in `reachableTypes`. |
+| `InterfaceTypeDefinitionNode` | Keep iff in `reachableTypes`. |
+| `UnionTypeDefinitionNode` | Keep iff in `reachableTypes`. |
+| `EnumTypeDefinitionNode` | Keep iff in `reachableTypes`. |
+| `ScalarTypeDefinitionNode` | Keep iff in `reachableTypes` and not a built-in (`String`, `Int`, `Float`, `Boolean`, `ID`). |
+| `InputObjectTypeDefinitionNode` | Keep iff in `reachableTypes`. |
+| `DirectiveDefinitionNode` | Keep iff in `usedDirectiveNames`. |
+| `SchemaDefinitionNode` | Rewrite operation types: only `query: Query`. |
 
-Ship `vec0.{so,dylib,dll}` under `runtimes/{rid}/native/` for seven RIDs:
-- `linux-x64`, `linux-arm64`, `linux-musl-x64` (Alpine — the most common .NET container base; final review caught this gap in approach A's four-RID plan)
-- `osx-x64`, `osx-arm64`
-- `win-x64`, `win-arm64`
+Two-pass plus a closure expansion: first pass applies the root/type filters and collects `DirectiveNode.Name.Value`s from kept nodes. Then the provider adds argument/input/scalar types referenced by the corresponding kept `DirectiveDefinitionNode`s to the reachable-type closure. The final rewrite filters directive definitions by `usedDirectiveNames` and type definitions by the expanded closure. Correctness-over-cleverness.
 
-Expose `SqliteVecBinaryLoader.RegisterCustomBinary(string path)` for users on uncommon RIDs (PowerPC, FIPS-compliant variants, etc.). Document the gap in `README.md` of the SQLite package. The error when a binary isn't found is actionable — it includes the RID, the path searched, and a link to the docs page with the manual loader call.
+The rewriter operates on a *clone* of `snapshot.ParsedDocument.Value` — the cached document is never mutated. `DocumentNode` is immutable in HC, so `Rewrite` returns a new tree by construction; the cache is safe to share.
 
-CI uses `docker buildx` to verify binary loading on each Linux RID; macOS and Windows verify on hosted runners.
+## 7. Endpoint wiring
 
-## 12. Cost & latency budget
+In `src/Gateway/Program.cs`, between `app.MapGraphQL()` and the OpenAPI handler:
 
-Typical 200-coordinate schema, `text-embedding-3-small` @ 1536 dims, ~30 tokens/doc (description-rich; the prior estimate of 10 tokens was undershoot per final review):
+```csharp
+app.MapSemanticSchemaSlice("/graphql/schema");
+```
 
-| Scenario | Wall-clock | $ |
-|---|---|---|
-| Cold start (fingerprint miss) | ~600 ms (2 batches × ~300 ms with parallelism + SQLite writes) | $0.00012 (200 × 30 tokens × $0.02/1M) |
-| Warm start (fingerprint hit) | ~20 ms (SQLite open + reverse map + cache-hit check) | $0 |
-| Per query (no cursor) | ~100 ms (dominated by OpenAI embed) + ~1 ms KNN | ~$0.0000004 |
-| Per query (with cursor, same query) | ~100 ms + ~1 ms (re-embed, slice the new top-k) | ~$0.0000004 |
-| Hot reload (matching fingerprint) | ~20 ms | $0 |
-| Hot reload (schema changed) | ~600 ms | $0.00012 |
+The public endpoint extension lives in the `SemanticSearch` assembly so `SchemaSliceProvider` can remain `internal`. It resolves the provider manually from `HttpContext.RequestServices`; this is important because a nullable minimal-API parameter for an unregistered service can still fail binding before the handler runs.
 
-For a 10k-coordinate federated supergraph, cold start scales to ~30 s and ~$0.006 per fingerprint. Query cost is identical regardless of schema size — one embed call per query.
+```csharp
+public static IEndpointRouteBuilder MapSemanticSchemaSlice(
+    this IEndpointRouteBuilder endpoints,
+    string pattern = "/graphql/schema")
+{
+    endpoints.MapGet(
+        pattern,
+        async (HttpContext ctx, IRequestExecutor executor, CancellationToken ct) =>
+        {
+            var q = ctx.Request.Query["q"].ToString();
+            var slicer = ctx.RequestServices.GetService<SchemaSliceProvider>();
 
-Devil's advocate correctly noted persistence saves only cents per restart. We keep it anyway because (a) the implementation cost is modest given MEAI's connector does the heavy lifting, (b) it eliminates the OpenAI dependency from the boot path entirely after first build, (c) it makes hot reloads from Fusion zero-cost in the common "config didn't actually change" case.
+            if (string.IsNullOrWhiteSpace(q) || slicer is null)
+            {
+                ctx.Response.Headers["X-Schema-Slice-Mode"] = slicer is null ? "disabled" : "full";
+                return Results.Text(executor.Schema.ToString(), "text/plain");
+            }
 
-## 13. Phases
+            try
+            {
+                var result = await slicer.SliceAsync(executor.Schema, q, ct);
+                ctx.Response.Headers["X-Schema-Slice-Mode"] = result.Mode;
+                ctx.Response.Headers["X-Schema-Slice-Roots"] = string.Join(",", result.Roots);
+                ctx.Response.Headers["X-Schema-Slice-Hits"] = result.HitCount.ToString();
+                return Results.Text(result.Sdl, "text/plain");
+            }
+            catch (SearchQueryTooLargeException)
+            {
+                return Results.Problem(statusCode: 400, title: "Query too long");
+            }
+        });
 
-1. **P1 — Core provider, in-memory store, fakes-only.** Build `SemanticSchemaSearchProvider`, `SchemaIndexSnapshot`, `Cursor`, `SchemaFingerprinter`, fakes, warmup task, options/builder/validator. Use MEAI's `InMemoryVectorStore` for tests. Acceptance: green test suite covering cursor parity with BM25, warmup failure modes, atomic snapshot swap, fingerprint stability under reorderings, `pathsToRoot` parity. **No network calls in this phase's tests.**
+    return endpoints;
+}
+```
 
-2. **P2 — OpenAI extension package.** `HotChocolate.Types.Search.Semantic.OpenAI` with `.UseOpenAI()` / `.UseAzureOpenAI()`. Integration tests behind `OPENAI_API_KEY`, skipped in default CI.
+DI extension in `src/SemanticSearch/SemanticSchemaSearchExtensions.cs` mirrors the existing factory-based `AddSemanticSchemaSearch` shape:
 
-3. **P3 — SQLite store package + binary distribution.** `HotChocolate.Types.Search.Semantic.Sqlite` with `.UseSqliteStore()`. Bundle `vec0` natives for seven RIDs. **Acceptance includes:** a `SqliteSchemaTests` test that dumps the actual `CREATE VIRTUAL TABLE` DDL from a built collection and asserts both `auxiliary` column syntax for the non-vector columns and `distance=cosine` (or whichever vec0 syntax the connector uses for cosine). This is a real check, not "we trust MEAI" — it caught a P0 bug in approach A and we don't want to recreate it.
+```csharp
+public static IFusionGatewayBuilder AddSemanticSchemaSlice(
+    this IFusionGatewayBuilder builder,
+    Func<IServiceProvider, IEmbeddingGenerator<string, Embedding<float>>> embeddingFactory,
+    Func<IServiceProvider, VectorStore> vectorStoreFactory,
+    Action<SchemaSliceOptions>? configure = null);
+```
 
-4. **P4 — Fusion symmetry.** `HotChocolate.Fusion.Search.Semantic` mirrors the API. Hot-reload swap tests against a `CreateGatewayAsync()` fixture, matching `Fusion/test/Fusion.AspNetCore.Tests/SemanticIntrospectionTests.cs`.
+`src/SemanticSearch.OpenAI/OpenAISemanticSearchExtensions.cs` adds the symmetric OpenAI overload:
 
-5. **P5 — Docs, samples, release.** End-user docs covering: enabling, model + dimension selection, key management (env / Key Vault / managed identity), cost expectations, `WarmupFailureMode` / `ScoreNormalization` semantics, migration from BM25 (cursor behavior, score-normalization differences in `CosineAbsolute` mode, opt-out path). A `samples/SemanticSearch/` showing OpenAI + SQLite, Ollama + InMemory, and Azure-OpenAI + Qdrant side-by-side.
+```csharp
+public static IFusionGatewayBuilder AddSemanticSchemaSlice(
+    this IFusionGatewayBuilder builder,
+    string openAiApiKey,
+    Func<IServiceProvider, VectorStore> vectorStoreFactory,
+    string model = "text-embedding-3-small",
+    int dimensions = SchemaSliceDefaults.DefaultDimensions,
+    Action<SchemaSliceOptions>? configure = null);
+```
 
-## 14. Open questions worth flagging before P1 starts
+Registered from `Program.cs` next to `AddSemanticSchemaSearch`, only when `openAiKey` is present. The endpoint is registered unconditionally with `MapSemanticSchemaSlice`; missing registration becomes `X-Schema-Slice-Mode: disabled` inside the endpoint.
 
-1. **Query-embedding cache?** Pagination re-embeds the query string. For high-QPS agent traffic that's wasteful. A small process-local LRU keyed by query string would cut latency in half on repeat-paginate. Risks: cache growth, model-rotation invalidation. **Defer to v2** — keep v1 stateless on the query path.
-2. **Indexed text composition.** We use the same `"name description"` BM25 uses (via `SchemaIndexer`). Adding field arguments, type kind, return-type hints could improve semantic recall. **Defer to v2 (`v2:` fingerprint prefix)** to keep BM25 text-parity in v1.
-3. **`Microsoft.Extensions.VectorData.SqliteVec` package rename.** The connector currently ships as `Microsoft.SemanticKernel.Connectors.SqliteVec` with a rename in flight. We pin to whatever's current at P3 implementation time and document the version in the package README.
-4. **Hybrid as a future composition wrapper.** Approach C was rejected as a v1 scope. If users ask for it, ship `HotChocolate.Types.Search.Hybrid` as a wrapper that composes any two `ISchemaSearchProvider`s with RRF — orthogonal to this package, not blocking.
+**Hot-reload + no-hits fallback note:** when the endpoint falls back to "full SDL" (no-hits, warming, embed-failed), it serves `executor.Schema.ToString()` directly — *not* a stringified version of the snapshot's cached `ParsedDocument`. The cached doc is for the rewriter; fallbacks should reflect the live schema even mid-swap.
+
+## 8. Shared text builder — refactor not copy-paste
+
+Minimal's reviewer §5 was right: copying `SchemaIndexer.cs`'s 593 lines wholesale duplicates ~80% shared formatting code that any indexer would want. We refactor it.
+
+### Plan
+1. Extract type/field/inputfield text-building helpers from `SchemaIndexer.cs` into a new `internal static class SchemaChunkTextBuilder` (same namespace).
+2. Keep `SchemaIndexer.Index` as-is — it now calls `SchemaChunkTextBuilder` for the chunk text.
+3. `SchemaSliceChunker` (new) — produces `SchemaSliceEmbeddingRecord` chunks using `SchemaChunkTextBuilder` for text + the `ParentTypeName`, `IsRootChild`, etc. for the slice-specific record fields. It owns slice-specific kind strings (`Type`, `Field`, `InputField`, `EnumValue`) instead of depending on the existing `ChunkKind` enum, so the existing semantic-introspection index can remain behavior-identical. Does NOT emit edge chunks.
+4. Both `SchemaIndexer` and `SchemaSliceChunker` produce the parent map + reverse map by the same walk; lift that into a small `SchemaWalkResult` helper too.
+
+The stray `Console.WriteLine` (constraint #4) lives in `BuildEdgeChunk` which we don't call. Filing a follow-up issue is appropriate; deleting it in this PR widens the blast radius.
+
+## 9. Files
+
+### New (in `src/SemanticSearch/`)
+
+| File | Purpose |
+|---|---|
+| `SchemaSliceEmbeddingRecord.cs` | Vector record per §4.2. |
+| `SchemaSliceChunker.cs` | Walks the schema, emits Type/Field/InputField/EnumValue records; produces parent map + reverse map. |
+| `SchemaSliceIndexSnapshot.cs` | Frozen maps + collection handle + lazy parsed doc. |
+| `SchemaSliceProvider.cs` | Orchestrator. `EnsureIndexAsync`, `SliceAsync`. Volatile snapshot. |
+| `SchemaSliceRewriter.cs` | `SyntaxRewriter` subclass per §6. |
+| `SchemaSliceWarmupTask.cs` | `IRequestExecutorWarmupTask`; calls `provider.EnsureIndexAsync`. |
+| `SliceResult.cs` | `record SliceResult(string Sdl, string Mode, IReadOnlyList<string> Roots, int HitCount)`. |
+| `SchemaSliceOptions.cs` | Per-feature options: `MinAbsoluteScore` (0.25), `MinRelativeScore` (0.55), `MaxRootFields` (8), `K` (40), `MaxQueryLength` (1024), `WarmupTimeout`, `FailExecutorOnWarmupError` (false), etc. Does NOT reuse `SemanticSchemaSearchOptions` — the slice endpoint has different knobs and a different fallback contract. |
+| `SchemaSliceDefaults.cs` | Shared constants, including `DefaultDimensions = 1536`, so defaults are named in code instead of repeated magic numbers. |
+| `SchemaChunkTextBuilder.cs` | Extracted shared text formatting from `SchemaIndexer.cs`. |
+| `SchemaForwardWalker.cs` | Shared forward-traversal helper used by both the anchor BFS (warmup) and the closure BFS (per request). Single visited-set policy, single set of edge rules. |
+| `SemanticSchemaSliceEndpointExtensions.cs` | Public `MapSemanticSchemaSlice` endpoint extension; keeps `SchemaSliceProvider` internal while letting Gateway wire the endpoint. |
+
+### Modified
+
+| File | Change |
+|---|---|
+| `src/SemanticSearch/SchemaIndexer.cs` | Delegate chunk text building to `SchemaChunkTextBuilder`. No behavior change. |
+| `src/SemanticSearch/SemanticSchemaSearchExtensions.cs` | Add `AddSemanticSchemaSlice` extension. |
+| `src/SemanticSearch.OpenAI/OpenAISemanticSearchExtensions.cs` | Mirror OpenAI helper for slice provider symmetric to existing `AddSemanticSchemaSearch(openAiKey, ...)`. |
+| `src/Gateway/Program.cs` | Call `AddSemanticSchemaSlice(...)` under the OpenAI-key guard; call `app.MapSemanticSchemaSlice("/graphql/schema")` unconditionally. |
+
+### New test project
+
+| File/Project | Purpose |
+|---|---|
+| `src/SemanticSearch.Tests/` | Unit/snapshot tests for chunking, warmup idempotency, stale-snapshot fallback, closure completeness, and SDL rewrite validity. |
+
+No changes required to: `SemanticSchemaSearchProvider.cs`, `SchemaIndexSnapshot.cs`, `SemanticSearchWarmupTask.cs`. Zero risk to existing semantic introspection.
+
+## 10. Observability
+
+Three response headers (raised by minimal's reviewer §8):
+
+- `X-Schema-Slice-Mode`: `full` | `sliced` | `warming` | `no-hits` | `no-query-anchors` | `embed-failed` | `disabled`.
+- `X-Schema-Slice-Roots`: comma-separated list of chosen root field names (empty when not `sliced`).
+- `X-Schema-Slice-Hits`: total vector-search hits before folding (for diagnosing "why so few/many roots?").
+
+The gateway already calls `UseCors(c => c.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin())` in `Program.cs:80`. Browser clients need `Access-Control-Expose-Headers` to *read* response headers cross-origin (raised by devil's advocate §8). The endpoint sets:
+
+```csharp
+ctx.Response.Headers["Access-Control-Expose-Headers"] =
+    "X-Schema-Slice-Mode,X-Schema-Slice-Roots,X-Schema-Slice-Hits";
+```
+
+Logging at `LogLevel.Information`: per request the mode, hit count, chosen roots, elapsed ms. `q` itself logged at `Debug` only (no PII concern; the demo schema is public).
+
+No metrics in v1. If this endpoint sees real traffic, the obvious adds are histogram of slice latency and counter of mode outcomes.
+
+## 11. Why this and not the alternatives
+
+**Vs. weighted vote** — weighted vote's worked example actually demotes the most lexically-relevant root (`Query.forecastFor` for q="psi forecast") because its depth-decay and pathRank arithmetic outweigh the lexical signal. Cosine alone, without per-path arithmetic, kept the right root in the minimal walkthrough. Aggregation can be added later as a `IRootAggregator` strategy — the snapshot's `CoordinateAnchors` and `ReverseMap` are sufficient inputs.
+
+**Vs. two-stage with `IPruningStrategy`** — Stage 2 plumbing is YAGNI for v1: five abstractions for a feature that's off. The `ParentTypeName` indexed column (the one part of two-stage that's genuinely forward-compatible) we *kept*. Per-field pruning can be a v2 PR; it adds a `SchemaSliceRewriter` constructor parameter and a `Dictionary<string, HashSet<string>>` argument. The record shape doesn't change.
+
+**Vs. reusing the existing index** — the existing `SemanticSchemaSearchProvider` indexes types, fields, AND edge chunks, against a contract (`ISchemaSearchProvider` with paginated cursored results) shaped for `__search` GraphQL introspection. The endpoint's job is *slice once, return SDL* — different contract, different ranking concerns. Sharing infrastructure (embedder + vector store host) covers the value of "reuse"; conflating the two indices would muddy diagnosis when one underperforms.
+
+**Vs. runtime-schema-level slicing (no AST)** — `ISchemaDefinition` is immutable; reconstructing a subset via `SchemaBuilder` is verbose and slow. The AST rewrite is ~100 lines of `SyntaxRewriter` and produces correct SDL by construction.
+
+**Vs. JSON response with structured metadata** — the user asked for SDL. JSON would force consumers (especially LLMs) to assemble SDL themselves, losing the "drop it into a `.graphqls` file" property. Diagnostic metadata is exposed via response headers; a future `?explain=1` could return JSON for tooling.
+
+## 12. Honest weaknesses (kept from the reviews)
+
+1. **`MinRelativeScore = 0.55` and `K = 40` are still hand-tuned defaults.** Exposed as options. Calibrating them against a real eval set is future work; for the demo schema they produce usable slices.
+2. **Full type closure can be large** — e.g. picking `Query.areaByName` with type `Area` may transitively pull 30+ types. The user accepted this ("for now"). v2 per-field pruning is the answer; this plan keeps the closure walk in one method so v2 can hook in.
+3. **Mutation/Subscription deliberately omitted.** Documented. v2 `?include=mutations` knob.
+4. **`InMemoryVectorStore`'s lack of filter pushdown** means `Fingerprint`-filtered searches do a full scan. For a 700-record collection this is microseconds; not a v1 concern.
+5. **Hot reload triggers a full anchor rebuild** every time. Sub-second on the demo schema; could grow on a huge schema. Acceptable for v1.
+6. **`SchemaCoordinate` is used as a string key throughout** rather than as the struct. Dictionary semantics on the struct have not been verified in this plan; sticking to string keys removes that risk. Cost: a `.ToString()` per use, negligible.
+
+7. **The whole feature might be over-engineered for a case-study demo** (devil's advocate §1, §9). A 50-line BM25 endpoint over schema text could plausibly produce the same case-study finding ("smaller schema slice → fewer LLM tokens → cheaper agent"). We are building this anyway because the user explicitly asked for embeddings + a new index + a parent map — not BM25. The case study will *include* the embedding-based slice as one strategy alongside `__search`/REST/full-SDL; comparing it to a BM25 slice would be a useful follow-up but not a blocker.
+
+8. **`Lazy<DocumentNode>` caching has a narrow win window** (devil's advocate §5). Warmup doesn't force the lazy; first `?q=` request on a fresh snapshot pays the parse cost. On hot reload the new snapshot's lazy is reset. The win materializes only on the 2nd-through-Nth request of a snapshot. For a low-traffic demo endpoint this matters little; the cache is kept because (a) it makes the parse cost a known one-time event rather than a per-request tax, and (b) removing it later is one line. If demo profiling shows it's pointless we drop it.
+
+## 13. Phases (implementation plan)
+
+This isn't a task list — it's the work decomposed into commit-sized chunks the implementer can keep separate.
+
+1. **Refactor**: extract `SchemaChunkTextBuilder` from `SchemaIndexer.cs`. No behavior change. Tests still pass.
+2. **Skeleton**: `SchemaSliceEmbeddingRecord`, `SchemaSliceOptions`, `SchemaSliceIndexSnapshot`, `SliceResult`. No logic yet, just types.
+3. **Chunker**: `SchemaSliceChunker` produces records + maps + reverse map. Unit-test against a fixture schema.
+4. **Provider — warmup half**: `SchemaSliceProvider.EnsureIndexAsync` does the upsert + anchor BFS + snapshot swap. Unit-test that two calls with the same schema are idempotent.
+5. **Provider — query half**: `SliceAsync` does embed + search + fold + closure + rewrite. Returns `SliceResult`.
+6. **Rewriter**: `SchemaSliceRewriter`. Snapshot-test against the demo schema for a handful of queries.
+7. **Tests**: Add `SemanticSearch.Tests` coverage for chunker output, warmup idempotency, stale-snapshot fallback, closure completeness, and rewriter snapshot validity.
+8. **DI**: `AddSemanticSchemaSlice` extension. Warmup task registration.
+9. **Endpoint**: `MapSemanticSchemaSlice("/graphql/schema")` in `Program.cs`. Manual curl against the running gateway.
+10. **Observability**: response headers + structured logging.
+
+Total: ~1000–1200 LOC of new product code, ~100 LOC of refactor, plus tests; no changes to existing semantic-search behavior.

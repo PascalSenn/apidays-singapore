@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+    <PropertyGroup>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <UserSecretsId>api-days</UserSecretsId>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="HotChocolate.AspNetCore" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../Defaults/ServiceDefaults/ServiceDefaults.csproj" />
+        <ProjectReference Include="../SemanticSearch/SemanticSearch.csproj" />
+        <ProjectReference Include="../SemanticSearch.InMemory/SemanticSearch.InMemory.csproj" />
+        <ProjectReference Include="../SemanticSearch.OpenAI/SemanticSearch.OpenAI.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Content Include="github.graphql" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>

@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
 using HotChocolate.Language;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.VectorData;
 
@@ -9,17 +11,19 @@ namespace HotChocolate.SemanticSearch;
 internal sealed class SchemaSliceProvider(
     IEmbeddingGenerator<string, Embedding<float>> embeddingGenerator,
     VectorStore vectorStore,
-    IOptionsMonitor<SchemaSliceOptions> optionsMonitor)
+    IOptionsMonitor<SchemaSliceOptions> optionsMonitor,
+    ILogger<SchemaSliceProvider>? logger = null)
 {
-    private const int MaxPaths = 5;
-
     private readonly IEmbeddingGenerator<string, Embedding<float>> _embeddingGenerator =
         embeddingGenerator ?? throw new ArgumentNullException(nameof(embeddingGenerator));
     private readonly VectorStore _vectorStore =
         vectorStore ?? throw new ArgumentNullException(nameof(vectorStore));
     private readonly IOptionsMonitor<SchemaSliceOptions> _optionsMonitor =
         optionsMonitor ?? throw new ArgumentNullException(nameof(optionsMonitor));
+    private readonly ILogger _logger = (ILogger?)logger ?? NullLogger.Instance;
     private volatile SchemaSliceIndexSnapshot? _snapshot;
+
+    internal SchemaSliceIndexSnapshot? Snapshot => _snapshot;
 
     public async Task EnsureIndexAsync(ISchemaDefinition schema, CancellationToken ct)
     {
@@ -30,6 +34,10 @@ internal sealed class SchemaSliceProvider(
         {
             return;
         }
+
+        var warmupStarted = DateTimeOffset.UtcNow;
+        _logger.LogInformation(
+            "schema-slice warmup starting (fingerprint={Fingerprint})", fingerprint);
 
         var chunks = SchemaSliceChunker.Build(schema);
         var dims = options.Dimensions;
@@ -56,19 +64,34 @@ internal sealed class SchemaSliceProvider(
             definition);
         await collection.EnsureCollectionExistsAsync(ct).ConfigureAwait(false);
 
-        await UpsertChunksAsync(collection, chunks.Documents, fingerprint, options, ct)
+        var embeddingMaps = await UpsertChunksAsync(
+            collection, chunks.Documents, fingerprint, options, ct)
             .ConfigureAwait(false);
 
         var anchors = SchemaForwardWalker.ComputeAnchors(schema);
 
-        var rootTypeNames = new HashSet<string>(StringComparer.Ordinal) { schema.QueryType.Name };
-        if (schema.MutationType is not null)
+        var queryRoot = schema.QueryType.Name;
+        var mutationRoot = schema.MutationType?.Name;
+        var subscriptionRoot = schema.SubscriptionType?.Name;
+
+        var rootTypeNames = new HashSet<string>(StringComparer.Ordinal) { queryRoot };
+        if (mutationRoot is not null)
         {
-            rootTypeNames.Add(schema.MutationType.Name);
+            rootTypeNames.Add(mutationRoot);
         }
-        if (schema.SubscriptionType is not null)
+        if (subscriptionRoot is not null)
         {
-            rootTypeNames.Add(schema.SubscriptionType.Name);
+            rootTypeNames.Add(subscriptionRoot);
+        }
+
+        var rootPreference = new List<string> { queryRoot };
+        if (subscriptionRoot is not null)
+        {
+            rootPreference.Add(subscriptionRoot);
+        }
+        if (mutationRoot is not null)
+        {
+            rootPreference.Add(mutationRoot);
         }
 
         var frozenCoordToParent = chunks.CoordinateToParent
@@ -106,11 +129,21 @@ internal sealed class SchemaSliceProvider(
             collection,
             parsedDoc,
             rootTypeNames.ToFrozenSet(StringComparer.Ordinal),
+            rootPreference,
+            queryRoot,
+            mutationRoot,
+            subscriptionRoot,
             frozenCoordToParent,
             frozenTypeToFields,
             anchors.TypeAnchors,
             anchors.CoordinateAnchors,
             frozenReverseMap,
+            chunks.Edges,
+            chunks.TypeKindByName,
+            chunks.TypeDescriptions,
+            chunks.FieldDescriptions,
+            embeddingMaps.Coordinates,
+            embeddingMaps.Types,
             frozenOptions);
 
         var old = Interlocked.Exchange(ref _snapshot, newSnapshot);
@@ -118,12 +151,21 @@ internal sealed class SchemaSliceProvider(
         {
             _ = DisposeAfterGraceAsync(old, TimeSpan.FromSeconds(30));
         }
+
+        _logger.LogInformation(
+            "schema-slice warmup completed in {Elapsed:mm\\:ss} (fingerprint={Fingerprint}, types={Types}, coords={Coords})",
+            DateTimeOffset.UtcNow - warmupStarted,
+            fingerprint,
+            embeddingMaps.Types.Count,
+            embeddingMaps.Coordinates.Count);
     }
 
     public async Task<SliceResult> SliceAsync(
         ISchemaDefinition schema,
         string query,
-        CancellationToken ct)
+        CancellationToken ct,
+        float? minScore = null,
+        int? budgetOverride = null)
     {
         query = NormalizeQuery(query);
 
@@ -159,117 +201,208 @@ internal sealed class SchemaSliceProvider(
         }
 
         var queryVector = queryEmbeddings[0].Vector;
-        var fp = snapshot.Fingerprint;
-        var searchOptions = new VectorSearchOptions<SchemaSliceEmbeddingRecord>
+
+        var effectiveBudget = budgetOverride is > 0
+            ? budgetOverride.Value
+            : options.PerVariantBudget;
+
+        var config = new SeededTypeTreeConfig
         {
-            Filter = r => r.Fingerprint == fp,
+            PerVariantBudget = effectiveBudget,
+            TypesTopK = options.TypesTopK,
+            ParentCosBlend = options.ParentCosBlend,
+            MaxExpandedTypes = options.MaxExpandedTypes,
+            RelevanceFloor = options.RelevanceFloor,
+            MaxOverlap = options.MaxOverlap,
+            MergeMaxVariants = options.MergeMaxVariants,
         };
-
-        var rootScores = new Dictionary<string, (float Score, int HitCount)>(StringComparer.Ordinal);
-        var totalHits = 0;
-
-        await foreach (var result in snapshot.Collection
-            .SearchAsync(queryVector, options.K, searchOptions, ct)
-            .ConfigureAwait(false))
-        {
-            if (!result.Score.HasValue)
-            {
-                continue;
-            }
-
-            var score = Math.Max(0f, (float)result.Score.Value);
-            if (score < options.MinAbsoluteScore)
-            {
-                continue;
-            }
-
-            totalHits++;
-            var coord = result.Record.Coordinate;
-
-            IEnumerable<string> anchors;
-            if (snapshot.CoordinateAnchors.TryGetValue(coord, out var anchorSet))
-            {
-                anchors = anchorSet;
-            }
-            else
-            {
-                var parsedCoord = SchemaCoordinate.Parse(coord);
-                var paths = snapshot.FindPathsToRoot(parsedCoord, MaxPaths, ct);
-                anchors = paths
-                    .Where(p => p.Count > 0)
-                    .Select(p => p[0].ToString());
-            }
-
-            foreach (var root in anchors)
-            {
-                if (rootScores.TryGetValue(root, out var existing))
-                {
-                    rootScores[root] = (Math.Max(existing.Score, score), existing.HitCount + 1);
-                }
-                else
-                {
-                    rootScores[root] = (score, 1);
-                }
-            }
-        }
-
-        if (rootScores.Count == 0)
-        {
-            return new SliceResult(schema.ToString(), "no-hits", [], 0);
-        }
-
-        var sortedRoots = rootScores
-            .OrderByDescending(kvp => kvp.Value.Score)
-            .ThenByDescending(kvp => kvp.Value.HitCount)
-            .ThenBy(kvp => kvp.Key, StringComparer.Ordinal)
-            .ToList();
-
-        var topScore = sortedRoots[0].Value.Score;
-        var chosenRoots = new List<string>();
-        foreach (var entry in sortedRoots)
-        {
-            if (chosenRoots.Count >= options.MaxRootFields)
-            {
-                break;
-            }
-            if (chosenRoots.Count > 0 && entry.Value.Score < topScore * options.MinRelativeScore)
-            {
-                break;
-            }
-            chosenRoots.Add(entry.Key);
-        }
-
-        if (chosenRoots.Count == 0 && sortedRoots.Count > 0)
-        {
-            chosenRoots.Add(sortedRoots[0].Key);
-        }
-
-        var rootFieldNames = chosenRoots
-            .Select(c =>
-            {
-                var dot = c.IndexOf('.');
-                return dot >= 0 ? c[(dot + 1)..] : c;
-            })
-            .ToList();
-
-        var closure = SchemaForwardWalker.ComputeClosure(schema, rootFieldNames);
-
-        var queryTypeName = schema.QueryType.Name;
-        var queryFieldsToKeep = new HashSet<string>(rootFieldNames, StringComparer.Ordinal);
-
-        var rewriter = new SchemaSliceRewriter(
-            queryFieldsToKeep,
-            closure.ReachableTypes,
-            closure.UsedDirectiveNames,
-            queryTypeName);
-
-        var rewrittenDoc = rewriter.Rewrite(snapshot.ParsedDocument.Value);
-        var sdl = rewrittenDoc.ToString(true);
-
-        return new SliceResult(sdl, "sliced", chosenRoots, totalHits);
+        var result = SliceWithSnapshot(snapshot, query, queryVector, config);
+        LogDiagnostics(query, effectiveBudget, result);
+        return result;
     }
 
-    private async Task UpsertChunksAsync(
+    private void LogDiagnostics(string query, int budget, SliceResult result)
+    {
+        if (!_logger.IsEnabled(LogLevel.Information) || result.Diagnostics is null)
+        {
+            return;
+        }
+        var d = result.Diagnostics;
+        var winner = d.Variants.FirstOrDefault(v => v.MergeDecision == "winner");
+        var mergedCount = d.Variants.Count(v => v.MergeDecision == "merged");
+
+        _logger.LogInformation(
+            "schema-slice query={Query} mode={Mode} budget={Budget} variants={VariantCount} winner={Winner} merged={Merged} roots={Roots}",
+            query,
+            result.Mode,
+            budget,
+            d.Variants.Count,
+            winner?.Anchor ?? "(none)",
+            mergedCount,
+            string.Join(",", result.Roots));
+
+        if (_logger.IsEnabled(LogLevel.Debug))
+        {
+            foreach (var v in d.Variants)
+            {
+                _logger.LogDebug(
+                    "schema-slice variant anchor={Anchor} typeCos={TypeCos:F3} score={Score:F3} picks={Picks} coords={Coords} decision={Decision} jaccard={Jaccard:F2}",
+                    v.Anchor, v.AnchorTypeCos, v.Score, v.NumPicked, v.CoordCount, v.MergeDecision, v.JaccardWithMerged);
+                foreach (var p in v.Picks)
+                {
+                    _logger.LogDebug(
+                        "schema-slice   pick {Decision} coord={Coord} score={Score:F3} cost={Cost:F1} eff={Eff:F3}",
+                        p.Decision, p.Coord, p.Score, p.Cost, p.Efficiency);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Pure, deterministic slice execution against an already-warm snapshot.
+    /// Exposed for tests that provide a recorded query embedding.
+    /// </summary>
+    internal static SliceResult SliceWithSnapshot(
+        SchemaSliceIndexSnapshot snapshot,
+        string query,
+        ReadOnlyMemory<float> queryEmbedding,
+        SeededTypeTreeConfig? config = null)
+    {
+        config ??= new SeededTypeTreeConfig();
+        var strategyResult = SeededTypeTreeStrategy.Run(snapshot, query, queryEmbedding, config);
+
+        // Determine which Query.* root fields the strategy selected.
+        var rootFieldNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var coord in strategyResult.SelectedCoordinates)
+        {
+            var dot = coord.IndexOf('.');
+            if (dot < 0)
+            {
+                continue;
+            }
+            var parent = coord[..dot];
+            if (!string.Equals(parent, snapshot.QueryRoot, StringComparison.Ordinal))
+            {
+                continue;
+            }
+            rootFieldNames.Add(coord[(dot + 1)..]);
+        }
+
+        if (rootFieldNames.Count == 0)
+        {
+            // No root field — fall back to schema as-is so the caller can decide.
+            return new SliceResult(snapshot.ParsedDocument.Value.ToString(true), "no-hits", [], 0, strategyResult.Diagnostics);
+        }
+
+        var rootCoords = rootFieldNames
+            .Select(f => $"{snapshot.QueryRoot}.{f}")
+            .OrderBy(c => c, StringComparer.Ordinal)
+            .ToList();
+
+        // Forward-closure over the picked root fields plus any other anchor types
+        // surfaced by the strategy (so the rewriter keeps the surrounding types).
+        var rootFieldList = rootFieldNames.OrderBy(s => s, StringComparer.Ordinal).ToList();
+        var closure = ComputeReachableTypes(snapshot, rootFieldList, strategyResult.SelectedCoordinates);
+
+        var rewriter = new SchemaSliceRewriter(
+            queryFieldsToKeep: rootFieldNames,
+            reachableTypes: closure,
+            usedDirectiveNames: new HashSet<string>(StringComparer.Ordinal),
+            queryTypeName: snapshot.QueryRoot,
+            mutationTypeName: snapshot.MutationRoot,
+            subscriptionTypeName: snapshot.SubscriptionRoot);
+
+        var rewritten = rewriter.Rewrite(snapshot.ParsedDocument.Value);
+        var sdl = rewritten.ToString(true);
+        return new SliceResult(sdl, "sliced", rootCoords, strategyResult.SeedCount, strategyResult.Diagnostics);
+    }
+
+    private static HashSet<string> ComputeReachableTypes(
+        SchemaSliceIndexSnapshot snapshot,
+        IReadOnlyList<string> rootFieldNames,
+        IReadOnlyList<string> selectedCoords)
+    {
+        // BFS forward over the edge graph from the chosen root fields, gathering
+        // every type touched. Augment with types touched by selected coordinates
+        // (parent + return type) so we never drop a type the strategy explicitly
+        // chose.
+        var reachable = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<string>();
+
+        foreach (var rootField in rootFieldNames)
+        {
+            var coord = $"{snapshot.QueryRoot}.{rootField}";
+            if (snapshot.Edges.TryGetValue(coord, out var edge))
+            {
+                EnqueueType(edge.ReturnType, snapshot, reachable, queue);
+            }
+        }
+
+        foreach (var coord in selectedCoords)
+        {
+            if (snapshot.Edges.TryGetValue(coord, out var edge))
+            {
+                EnqueueType(edge.Parent, snapshot, reachable, queue);
+                EnqueueType(edge.ReturnType, snapshot, reachable, queue);
+            }
+        }
+
+        while (queue.Count > 0)
+        {
+            var typeName = queue.Dequeue();
+            if (!snapshot.TypeToFields.TryGetValue(typeName, out var fields))
+            {
+                continue;
+            }
+            foreach (var coord in fields)
+            {
+                if (!snapshot.Edges.TryGetValue(coord, out var edge))
+                {
+                    continue;
+                }
+                EnqueueType(edge.ReturnType, snapshot, reachable, queue);
+            }
+        }
+
+        return reachable;
+    }
+
+    private static void EnqueueType(
+        string typeName,
+        SchemaSliceIndexSnapshot snapshot,
+        HashSet<string> reachable,
+        Queue<string> queue)
+    {
+        if (string.IsNullOrEmpty(typeName))
+        {
+            return;
+        }
+        if (snapshot.RootTypeNames.Contains(typeName)
+            && !string.Equals(typeName, snapshot.QueryRoot, StringComparison.Ordinal))
+        {
+            // Skip mutation / subscription roots — they are intentionally pruned.
+            return;
+        }
+        if (!reachable.Add(typeName))
+        {
+            return;
+        }
+        if (!snapshot.TypeKindByName.TryGetValue(typeName, out var kind))
+        {
+            return;
+        }
+        if (kind is SemanticTypeKind.Scalar)
+        {
+            return;
+        }
+        // Already a known type — enqueue for further expansion of its fields.
+        if (snapshot.TypeToFields.ContainsKey(typeName))
+        {
+            queue.Enqueue(typeName);
+        }
+    }
+
+    private async Task<EmbeddingMaps> UpsertChunksAsync(
         VectorStoreCollection<string, SchemaSliceEmbeddingRecord> collection,
         IReadOnlyList<SliceChunkDocument> documents,
         string fingerprint,
@@ -321,10 +454,19 @@ internal sealed class SchemaSliceProvider(
             await collection.UpsertAsync(toReuse, ct).ConfigureAwait(false);
         }
 
+        _logger.LogInformation(
+            "schema-slice warmup: {Total} chunks total, {Reused} reused (text unchanged), {ToEmbed} need embedding (batch={Batch}, concurrency={Concurrency})",
+            chunks.Count, toReuse.Count, toEmbed.Count, options.BatchSize, options.MaxConcurrency);
+
+        var newRecords = new List<SchemaSliceEmbeddingRecord>(toEmbed.Count);
         if (toEmbed.Count > 0)
         {
             var semaphore = new SemaphoreSlim(options.MaxConcurrency);
-            var tasks = new List<Task>();
+            var tasks = new List<Task<List<SchemaSliceEmbeddingRecord>>>();
+            var totalBatches = (toEmbed.Count + options.BatchSize - 1) / options.BatchSize;
+            var completedBatches = 0;
+            var embeddedSoFar = 0;
+            var startedAt = DateTimeOffset.UtcNow;
 
             foreach (var batch in Chunk(toEmbed, options.BatchSize))
             {
@@ -354,7 +496,20 @@ internal sealed class SchemaSliceProvider(
                             })
                             .ToList();
 
+                        var done = Interlocked.Increment(ref completedBatches);
+                        var embedded = Interlocked.Add(ref embeddedSoFar, batch.Count);
+                        var pct = toEmbed.Count == 0 ? 100 : embedded * 100 / toEmbed.Count;
+                        var elapsed = DateTimeOffset.UtcNow - startedAt;
+                        var eta = embedded == 0
+                            ? "?"
+                            : TimeSpan.FromTicks(elapsed.Ticks * (toEmbed.Count - embedded) / Math.Max(embedded, 1))
+                                .ToString(@"mm\:ss");
+                        _logger.LogInformation(
+                            "schema-slice warmup: batch {Done}/{Total} ({Embedded}/{ToEmbed} chunks, {Pct}%, elapsed {Elapsed:mm\\:ss}, eta {Eta})",
+                            done, totalBatches, embedded, toEmbed.Count, pct, elapsed, eta);
+
                         await collection.UpsertAsync(records, ct).ConfigureAwait(false);
+                        return records;
                     }
                     finally
                     {
@@ -363,7 +518,11 @@ internal sealed class SchemaSliceProvider(
                 }, ct));
             }
 
-            await Task.WhenAll(tasks).ConfigureAwait(false);
+            var batchResults = await Task.WhenAll(tasks).ConfigureAwait(false);
+            foreach (var batchRecords in batchResults)
+            {
+                newRecords.AddRange(batchRecords);
+            }
         }
 
         var liveIds = new HashSet<string>(chunks.Select(c => c.Id), StringComparer.Ordinal);
@@ -382,7 +541,35 @@ internal sealed class SchemaSliceProvider(
         {
             await collection.DeleteAsync(orphaned, ct).ConfigureAwait(false);
         }
+
+        // Build in-memory embedding maps.
+        // - coordinateEmbeddings: Field / InputField records, keyed by coordinate.
+        //   Used by the strategy's field-level cosine.
+        // - typeEmbeddings: Type records, keyed by type name (Coordinate == type name
+        //   for Type chunks). Used by TypeIndex's type-level cosine channel — without
+        //   this, type retrieval falls back to BM25+trigram only and natural-language
+        //   queries get drowned in stop-word matches.
+        var coordinateEmbeddings = new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal);
+        var typeEmbeddings = new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal);
+        foreach (var record in toReuse.Concat(newRecords))
+        {
+            switch (record.Kind)
+            {
+                case "Field":
+                case "InputField":
+                    coordinateEmbeddings[record.Coordinate] = record.Embedding;
+                    break;
+                case "Type":
+                    typeEmbeddings[record.Coordinate] = record.Embedding;
+                    break;
+            }
+        }
+        return new EmbeddingMaps(coordinateEmbeddings, typeEmbeddings);
     }
+
+    private readonly record struct EmbeddingMaps(
+        Dictionary<string, ReadOnlyMemory<float>> Coordinates,
+        Dictionary<string, ReadOnlyMemory<float>> Types);
 
     private static string NormalizeQuery(string query)
     {

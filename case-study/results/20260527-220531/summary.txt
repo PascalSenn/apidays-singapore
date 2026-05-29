@@ -1,0 +1,12 @@
+All runs failed.
+  graphql-file: no result file
+  graphql-full-embedded: no result file
+  graphql-full: no result file
+  graphql-mcp: no result file
+  graphql-search: no result file
+  graphql-skill: no result file
+  graphql: no result file
+  rest-full-embedded: no result file
+  rest-full: no result file
+  rest-minimal: no result file
+  rest: no result file

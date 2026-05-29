@@ -67,10 +67,10 @@ internal static class SchemaForwardWalker
         {
             var field = queryType.Fields[rootFieldName];
 
-            EnqueueNamedType(field.Type.NamedType(), visited, queue);
+            EnqueueForClosure(field.Type.NamedType(), visited, queue, reachableTypes);
             foreach (var arg in field.Arguments)
             {
-                EnqueueNamedType(arg.Type.NamedType(), visited, queue);
+                EnqueueForClosure(arg.Type.NamedType(), visited, queue, reachableTypes);
             }
         }
 
@@ -89,10 +89,10 @@ internal static class SchemaForwardWalker
                             continue;
                         }
 
-                        EnqueueNamedType(field.Type.NamedType(), visited, queue);
+                        EnqueueForClosure(field.Type.NamedType(), visited, queue, reachableTypes);
                         foreach (var arg in field.Arguments)
                         {
-                            EnqueueNamedType(arg.Type.NamedType(), visited, queue);
+                            EnqueueForClosure(arg.Type.NamedType(), visited, queue, reachableTypes);
                         }
                     }
 
@@ -100,7 +100,7 @@ internal static class SchemaForwardWalker
                     {
                         foreach (var iface in obj.Implements)
                         {
-                            EnqueueNamedType(iface, visited, queue);
+                            EnqueueForClosure(iface, visited, queue, reachableTypes);
                         }
                     }
                     break;
@@ -108,14 +108,14 @@ internal static class SchemaForwardWalker
                 case IUnionTypeDefinition union:
                     foreach (var member in union.Types)
                     {
-                        EnqueueNamedType(member, visited, queue);
+                        EnqueueForClosure(member, visited, queue, reachableTypes);
                     }
                     break;
 
                 case IInputObjectTypeDefinition input:
                     foreach (var field in input.Fields)
                     {
-                        EnqueueNamedType(field.Type.NamedType(), visited, queue);
+                        EnqueueForClosure(field.Type.NamedType(), visited, queue, reachableTypes);
                     }
                     break;
             }
@@ -213,6 +213,26 @@ internal static class SchemaForwardWalker
         {
             queue.Enqueue(type);
         }
+    }
+
+    private static void EnqueueForClosure(
+        ITypeDefinition type,
+        HashSet<string> visited,
+        Queue<ITypeDefinition> queue,
+        HashSet<string> reachableTypes)
+    {
+        if (!visited.Add(type.Name))
+        {
+            return;
+        }
+
+        if (type is IScalarTypeDefinition)
+        {
+            reachableTypes.Add(type.Name);
+            return;
+        }
+
+        queue.Enqueue(type);
     }
 
     private static void AddAnchor(

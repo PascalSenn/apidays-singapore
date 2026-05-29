@@ -1,0 +1,51 @@
+type Query {
+  "Find all users with cursor-based pagination."
+  users(first: Int, after: String): UserConnection!
+  "Look up a single user by id."
+  user(id: ID!): User
+}
+
+type User {
+  id: ID!
+  name: String!
+  email: String!
+  pullRequests(first: Int): PullRequestConnection!
+}
+
+type UserConnection {
+  edges: [UserEdge!]!
+  nodes: [User!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type UserEdge {
+  cursor: String!
+  node: User!
+}
+
+type PullRequest {
+  id: ID!
+  title: String!
+  body: String!
+  author: User!
+}
+
+type PullRequestConnection {
+  edges: [PullRequestEdge!]!
+  nodes: [PullRequest!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PullRequestEdge {
+  cursor: String!
+  node: PullRequest!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
