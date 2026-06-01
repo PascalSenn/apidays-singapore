@@ -188,6 +188,7 @@ internal static class SchemaSnapshotBuilder
             typeDescriptions: typeDescriptions,
             fieldDescriptions: fieldDescriptions,
             coordinateEmbeddings: coordinateEmbeddings,
+            typeEmbeddings: new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal),
             frozenOptions: new SchemaSliceOptions());
     }
 

@@ -23,6 +23,9 @@ public static class SemanticSchemaSliceEndpointExtensions
                 float? minScore = float.TryParse(minScoreRaw, System.Globalization.CultureInfo.InvariantCulture, out var ms) ? ms : null;
                 var budgetRaw = ctx.Request.Query["budget"].ToString();
                 int? budget = int.TryParse(budgetRaw, System.Globalization.CultureInfo.InvariantCulture, out var b) && b > 0 ? b : null;
+                var descriptionsRaw = ctx.Request.Query["descriptions"].ToString();
+                var includeDescriptions = descriptionsRaw == "1"
+                    || string.Equals(descriptionsRaw, "true", StringComparison.OrdinalIgnoreCase);
                 var slicer = ctx.RequestServices.GetService<SchemaSliceProvider>();
 
                 if (string.IsNullOrWhiteSpace(q) || slicer is null)
@@ -31,13 +34,14 @@ public static class SemanticSchemaSliceEndpointExtensions
                     ctx.Response.Headers["Access-Control-Expose-Headers"] =
                         "X-Schema-Slice-Mode,X-Schema-Slice-Roots,X-Schema-Slice-Hits";
                     ctx.Response.ContentType = "text/plain; charset=utf-8";
-                    await ctx.Response.WriteAsync(executor.Schema.ToString(), ct);
+                    await ctx.Response.WriteAsync(
+                        SchemaDescriptionStripper.ToSdl(executor.Schema, includeDescriptions), ct);
                     return;
                 }
 
                 try
                 {
-                    var result = await slicer.SliceAsync(executor.Schema, q, ct, minScore, budget);
+                    var result = await slicer.SliceAsync(executor.Schema, q, ct, minScore, budget, includeDescriptions);
                     ctx.Response.Headers["X-Schema-Slice-Mode"] = result.Mode;
                     ctx.Response.Headers["X-Schema-Slice-Roots"] = string.Join(",", result.Roots);
                     ctx.Response.Headers["X-Schema-Slice-Hits"] = result.HitCount.ToString();

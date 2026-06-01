@@ -165,7 +165,8 @@ internal sealed class SchemaSliceProvider(
         string query,
         CancellationToken ct,
         float? minScore = null,
-        int? budgetOverride = null)
+        int? budgetOverride = null,
+        bool includeDescriptions = false)
     {
         query = NormalizeQuery(query);
 
@@ -177,7 +178,8 @@ internal sealed class SchemaSliceProvider(
 
         if (query.Length == 0)
         {
-            return new SliceResult(schema.ToString(), "full", [], 0);
+            return new SliceResult(
+                SchemaDescriptionStripper.ToSdl(schema, includeDescriptions), "full", [], 0);
         }
 
         var fingerprint = SchemaFingerprinter.ComputeFingerprint(schema);
@@ -185,7 +187,8 @@ internal sealed class SchemaSliceProvider(
         if (snapshot is null
             || !string.Equals(snapshot.Fingerprint, fingerprint, StringComparison.Ordinal))
         {
-            return new SliceResult(schema.ToString(), "warming", [], 0);
+            return new SliceResult(
+                SchemaDescriptionStripper.ToSdl(schema, includeDescriptions), "warming", [], 0);
         }
 
         GeneratedEmbeddings<Embedding<float>> queryEmbeddings;
@@ -197,7 +200,8 @@ internal sealed class SchemaSliceProvider(
         }
         catch
         {
-            return new SliceResult(schema.ToString(), "embed-failed", [], 0);
+            return new SliceResult(
+                SchemaDescriptionStripper.ToSdl(schema, includeDescriptions), "embed-failed", [], 0);
         }
 
         var queryVector = queryEmbeddings[0].Vector;
@@ -216,7 +220,7 @@ internal sealed class SchemaSliceProvider(
             MaxOverlap = options.MaxOverlap,
             MergeMaxVariants = options.MergeMaxVariants,
         };
-        var result = SliceWithSnapshot(snapshot, query, queryVector, config);
+        var result = SliceWithSnapshot(snapshot, query, queryVector, config, includeDescriptions);
         LogDiagnostics(query, effectiveBudget, result);
         return result;
     }
@@ -266,7 +270,8 @@ internal sealed class SchemaSliceProvider(
         SchemaSliceIndexSnapshot snapshot,
         string query,
         ReadOnlyMemory<float> queryEmbedding,
-        SeededTypeTreeConfig? config = null)
+        SeededTypeTreeConfig? config = null,
+        bool includeDescriptions = false)
     {
         config ??= new SeededTypeTreeConfig();
         var strategyResult = SeededTypeTreeStrategy.Run(snapshot, query, queryEmbedding, config);
@@ -291,7 +296,12 @@ internal sealed class SchemaSliceProvider(
         if (rootFieldNames.Count == 0)
         {
             // No root field — fall back to schema as-is so the caller can decide.
-            return new SliceResult(snapshot.ParsedDocument.Value.ToString(true), "no-hits", [], 0, strategyResult.Diagnostics);
+            var fallback = snapshot.ParsedDocument.Value;
+            if (!includeDescriptions)
+            {
+                fallback = SchemaDescriptionStripper.Strip(fallback);
+            }
+            return new SliceResult(fallback.ToString(true), "no-hits", [], 0, strategyResult.Diagnostics);
         }
 
         var rootCoords = rootFieldNames
@@ -313,6 +323,10 @@ internal sealed class SchemaSliceProvider(
             subscriptionTypeName: snapshot.SubscriptionRoot);
 
         var rewritten = rewriter.Rewrite(snapshot.ParsedDocument.Value);
+        if (!includeDescriptions)
+        {
+            rewritten = SchemaDescriptionStripper.Strip(rewritten);
+        }
         var sdl = rewritten.ToString(true);
         return new SliceResult(sdl, "sliced", rootCoords, strategyResult.SeedCount, strategyResult.Diagnostics);
     }
