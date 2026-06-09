@@ -1,0 +1,2907 @@
+schema {
+  query: Query
+}
+
+interface Actor {
+  avatarUrl: URI!
+}
+
+interface GitObject {
+  oid: GitObjectID!
+}
+
+interface RepositoryOwner {
+  avatarUrl: URI!
+  id: ID!
+  login: String!
+  repositories(
+    affiliations: [RepositoryAffiliation]
+    after: String
+    before: String
+    first: Int
+    hasIssuesEnabled: Boolean
+    last: Int
+    ownerAffiliations: [RepositoryAffiliation] = [
+      OWNER,
+      COLLABORATOR
+    ]
+    privacy: RepositoryPrivacy
+    visibility: RepositoryVisibility
+  ): RepositoryConnection!
+  repository(name: String!): Repository
+  resourcePath: URI!
+  url: URI!
+}
+
+type ActorConnection {
+  totalCount: Int!
+}
+
+type Bot implements Actor {
+  avatarUrl: URI!
+}
+
+type CodeOfConduct {
+  id: ID!
+  resourcePath: URI
+  url: URI
+}
+
+type Commit implements GitObject {
+  abbreviatedOid: String!
+  additions: Int!
+  associatedPullRequests(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    orderBy: PullRequestOrder = {
+      field: CREATED_AT,
+      direction: ASC
+    }
+  ): PullRequestConnection
+  author: GitActor
+  authoredByCommitter: Boolean!
+  authoredDate: DateTime!
+  authors(after: String, before: String, first: Int, last: Int): GitActorConnection!
+  changedFiles: Int!
+  changedFilesIfAvailable: Int
+  commitResourcePath: URI!
+  commitUrl: URI!
+  committedDate: DateTime!
+  committedViaWeb: Boolean!
+  deletions: Int!
+  id: ID!
+  message: String!
+  messageBody: String!
+  messageBodyHTML: HTML!
+  messageHeadline: String!
+  messageHeadlineHTML: HTML!
+  oid: GitObjectID!
+  parents(after: String, before: String, first: Int, last: Int): CommitConnection!
+  pushedDate: DateTime
+  repository: Repository!
+  resourcePath: URI!
+  statusCheckRollup: StatusCheckRollup
+  tarballUrl: URI!
+  treeResourcePath: URI!
+  treeUrl: URI!
+  url: URI!
+  viewerCanSubscribe: Boolean!
+  viewerSubscription: SubscriptionState
+  zipballUrl: URI!
+}
+
+type CommitConnection {
+  edges: [CommitEdge]
+  nodes: [Commit]
+}
+
+type CommitEdge {
+  node: Commit
+}
+
+type Discussion {
+  activeLockReason: LockReason
+  answerChosenAt: DateTime
+  answerChosenBy: Actor
+  author: Actor
+  authorAssociation: CommentAuthorAssociation!
+  body: String!
+  bodyHTML: HTML!
+  bodyText: String!
+  closed: Boolean!
+  closedAt: DateTime
+  createdAt: DateTime!
+  createdViaEmail: Boolean!
+  databaseId: Int
+  editor: Actor
+  id: ID!
+  includesCreatedEdit: Boolean!
+  isAnswered: Boolean
+  labels(after: String, before: String, first: Int, last: Int): LabelConnection
+  lastEditedAt: DateTime
+  locked: Boolean!
+  number: Int!
+  publishedAt: DateTime
+  reactionGroups: [ReactionGroup!]
+  reactions(after: String, before: String, first: Int, last: Int): ReactionConnection!
+  repository: Repository!
+  resourcePath: URI!
+  stateReason: DiscussionStateReason
+  title: String!
+  updatedAt: DateTime!
+  upvoteCount: Int!
+  url: URI!
+  viewerCanClose: Boolean!
+  viewerCanDelete: Boolean!
+  viewerCanLabel: Boolean!
+  viewerCanReact: Boolean!
+  viewerCanReopen: Boolean!
+  viewerCanSubscribe: Boolean!
+  viewerCanUpdate: Boolean!
+  viewerCanUpvote: Boolean!
+  viewerDidAuthor: Boolean!
+  viewerHasUpvoted: Boolean!
+  viewerSubscription: SubscriptionState
+}
+
+type DiscussionConnection {
+  edges: [DiscussionEdge]
+  nodes: [Discussion]
+}
+
+type DiscussionEdge {
+  node: Discussion
+}
+
+type Enterprise {
+  avatarUrl: URI!
+  createdAt: DateTime!
+  databaseId: Int
+  descriptionHTML: HTML!
+  id: ID!
+  organizations(after: String, before: String, first: Int, last: Int): OrganizationConnection!
+  ownerInfo: EnterpriseOwnerInfo
+  readmeHTML: HTML!
+  updatedAt: DateTime!
+  viewerIsAdmin: Boolean!
+}
+
+type EnterpriseAdministratorInvitation {
+  createdAt: DateTime!
+  enterprise: Enterprise!
+  id: ID!
+  invitee: User
+  inviter: User
+}
+
+type EnterpriseAdministratorInvitationConnection {
+  edges: [EnterpriseAdministratorInvitationEdge]
+  nodes: [EnterpriseAdministratorInvitation]
+}
+
+type EnterpriseAdministratorInvitationEdge {
+  node: EnterpriseAdministratorInvitation
+}
+
+type EnterpriseConnection {
+  edges: [EnterpriseEdge]
+  nodes: [Enterprise]
+}
+
+type EnterpriseEdge {
+  node: Enterprise
+}
+
+type EnterpriseMemberInvitation {
+  createdAt: DateTime!
+  enterprise: Enterprise!
+}
+
+type EnterpriseMemberInvitationConnection {
+  edges: [EnterpriseMemberInvitationEdge]
+  nodes: [EnterpriseMemberInvitation]
+}
+
+type EnterpriseMemberInvitationEdge {
+  node: EnterpriseMemberInvitation
+}
+
+type EnterpriseOwnerInfo {
+  affiliatedUsersWithTwoFactorDisabled(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): UserConnection!
+  pendingAdminInvitations(after: String, before: String, first: Int, last: Int): EnterpriseAdministratorInvitationConnection!
+  pendingUnaffiliatedMemberInvitations(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): EnterpriseMemberInvitationConnection!
+}
+
+type EnterpriseTeam {
+  combinedSlug: String!
+}
+
+type FollowerConnection {
+  edges: [UserEdge]
+  nodes: [User]
+}
+
+type FollowingConnection {
+  edges: [UserEdge]
+  nodes: [User]
+}
+
+type FundingLink {
+  platform: FundingPlatform!
+  url: URI!
+}
+
+type Gist {
+  forks(after: String, before: String, first: Int, last: Int): GistConnection!
+  owner: RepositoryOwner
+}
+
+type GistConnection {
+  edges: [GistEdge]
+  nodes: [Gist]
+}
+
+type GistEdge {
+  node: Gist
+}
+
+type GitActor {
+  avatarUrl: URI!
+}
+
+type GitActorConnection {
+  edges: [GitActorEdge]
+  nodes: [GitActor]
+}
+
+type GitActorEdge {
+  node: GitActor
+}
+
+type GitHubMetadata {
+  gitHubServicesSha: GitObjectID!
+  isPasswordAuthenticationVerifiable: Boolean!
+}
+
+type Issue {
+  activeLockReason: LockReason
+  assignees(after: String, before: String, first: Int, last: Int): UserConnection!
+  author: Actor
+  authorAssociation: CommentAuthorAssociation!
+  blockedBy(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    orderBy: IssueDependencyOrder = {
+      field: DEPENDENCY_ADDED_AT,
+      direction: DESC
+    }
+  ): IssueConnection!
+  blocking(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    orderBy: IssueDependencyOrder = {
+      field: DEPENDENCY_ADDED_AT,
+      direction: DESC
+    }
+  ): IssueConnection!
+  body: String!
+  bodyHTML: HTML!
+  bodyResourcePath: URI!
+  bodyText: String!
+  bodyUrl: URI!
+  closed: Boolean!
+  closedAt: DateTime
+  closedByPullRequestsReferences(
+    after: String
+    before: String
+    first: Int
+    includeClosedPrs: Boolean = false
+    last: Int
+    orderByState: Boolean = false
+    userLinkedOnly: Boolean = false
+  ): PullRequestConnection
+  createdAt: DateTime!
+  createdViaEmail: Boolean!
+  databaseId: Int
+  duplicateOf: Issue
+  editor: Actor
+  fullDatabaseId: BigInt
+  id: ID!
+  includesCreatedEdit: Boolean!
+  isPinned: Boolean
+  isReadByViewer: Boolean
+  labels(after: String, before: String, first: Int, last: Int): LabelConnection
+  lastEditedAt: DateTime
+  locked: Boolean!
+  number: Int!
+  parent: Issue
+  participants(after: String, before: String, first: Int, last: Int): UserConnection!
+  publishedAt: DateTime
+  reactionGroups: [ReactionGroup!]
+  reactions(
+    after: String
+    before: String
+    content: ReactionContent
+    first: Int
+    last: Int
+    orderBy: ReactionOrder
+  ): ReactionConnection!
+  repository: Repository!
+  resourcePath: URI!
+  state: IssueState!
+  stateReason: IssueStateReason
+  subIssues(after: String, before: String, first: Int, last: Int): IssueConnection!
+  title: String!
+  titleHTML: String!
+  trackedInIssues(after: String, before: String, first: Int, last: Int): IssueConnection!
+  trackedIssues(after: String, before: String, first: Int, last: Int): IssueConnection!
+  trackedIssuesCount(states: [TrackedIssueStates]): Int!
+  updatedAt: DateTime!
+  url: URI!
+  viewerCanClose: Boolean!
+  viewerCanDelete: Boolean!
+  viewerCanLabel: Boolean!
+  viewerCanReact: Boolean!
+  viewerCanReopen: Boolean!
+  viewerCanSetFields: Boolean
+  viewerCanSubscribe: Boolean!
+  viewerCanUpdate: Boolean!
+  viewerCannotUpdateReasons: [CommentCannotUpdateReason!]!
+  viewerDidAuthor: Boolean!
+  viewerSubscription: SubscriptionState
+  viewerThreadSubscriptionFormAction: ThreadSubscriptionFormAction
+  viewerThreadSubscriptionStatus: ThreadSubscriptionState
+}
+
+type IssueConnection {
+  edges: [IssueEdge]
+  nodes: [Issue]
+}
+
+type IssueEdge {
+  node: Issue
+}
+
+type IssueTemplate {
+  assignees(after: String, before: String, first: Int, last: Int): UserConnection!
+  labels(after: String, before: String, first: Int, last: Int): LabelConnection
+  title: String
+}
+
+type Label {
+  color: String!
+  createdAt: DateTime
+  description: String
+  id: ID!
+  isDefault: Boolean!
+  issues(
+    after: String
+    before: String
+    first: Int
+    labels: [String!]
+    last: Int
+    states: [IssueState!]
+  ): IssueConnection!
+  name: String!
+  pullRequests(
+    after: String
+    baseRefName: String
+    before: String
+    first: Int
+    headRefName: String
+    labels: [String!]
+    last: Int
+    orderBy: IssueOrder
+    states: [PullRequestState!]
+  ): PullRequestConnection!
+  repository: Repository!
+  resourcePath: URI!
+  updatedAt: DateTime
+  url: URI!
+}
+
+type LabelConnection {
+  edges: [LabelEdge]
+  nodes: [Label]
+  totalCount: Int!
+}
+
+type LabelEdge {
+  node: Label
+}
+
+type License {
+  body: String!
+  description: String
+  featured: Boolean!
+  hidden: Boolean!
+  id: ID!
+  implementation: String
+  key: String!
+  name: String!
+  nickname: String
+  pseudoLicense: Boolean!
+  spdxId: String
+  url: URI
+}
+
+type Mannequin implements Actor {
+  avatarUrl: URI!
+}
+
+type Organization implements Actor & RepositoryOwner {
+  interactionAbility: RepositoryInteractionAbility
+  pendingMembers(after: String, before: String, first: Int, last: Int): UserConnection!
+  project(number: Int!): Project
+  projects(after: String, before: String, first: Int, last: Int): ProjectConnection!
+  repositories(
+    affiliations: [RepositoryAffiliation]
+    after: String
+    before: String
+    first: Int
+    hasIssuesEnabled: Boolean
+    last: Int
+    ownerAffiliations: [RepositoryAffiliation] = [
+      OWNER,
+      COLLABORATOR
+    ]
+    privacy: RepositoryPrivacy
+    visibility: RepositoryVisibility
+  ): RepositoryConnection!
+  repository(name: String!): Repository
+  repositoryDiscussions(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    repositoryId: ID
+    states: [DiscussionState!] = []
+  ): DiscussionConnection!
+}
+
+type OrganizationConnection {
+  edges: [OrganizationEdge]
+  nodes: [Organization]
+}
+
+type OrganizationEdge {
+  node: Organization
+}
+
+type Project {
+  body: String
+  bodyHTML: HTML!
+  closed: Boolean!
+  closedAt: DateTime
+  createdAt: DateTime!
+  creator: Actor
+  databaseId: Int
+  id: ID!
+  name: String!
+  number: Int!
+  resourcePath: URI!
+  state: ProjectState!
+  updatedAt: DateTime!
+  url: URI!
+  viewerCanClose: Boolean!
+  viewerCanReopen: Boolean!
+  viewerCanUpdate: Boolean!
+}
+
+type ProjectConnection {
+  edges: [ProjectEdge]
+  nodes: [Project]
+}
+
+type ProjectEdge {
+  node: Project
+}
+
+type PullRequest {
+  activeLockReason: LockReason
+  additions: Int!
+  assignees(after: String, before: String, first: Int, last: Int): UserConnection!
+  author: Actor
+  authorAssociation: CommentAuthorAssociation!
+  baseRef: Ref
+  baseRefName: String!
+  baseRefOid: GitObjectID!
+  baseRepository: Repository
+  body: String!
+  bodyHTML: HTML!
+  bodyText: String!
+  canBeRebased: Boolean!
+  changedFiles: Int!
+  checksResourcePath: URI!
+  checksUrl: URI!
+  closed: Boolean!
+  closedAt: DateTime
+  closingIssuesReferences(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    orderBy: IssueOrder
+    userLinkedOnly: Boolean = false
+  ): IssueConnection
+  createdAt: DateTime!
+  createdViaEmail: Boolean!
+  databaseId: Int
+  deletions: Int!
+  editor: Actor
+  fullDatabaseId: BigInt
+  headRef: Ref
+  headRefName: String!
+  headRefOid: GitObjectID!
+  headRepository: Repository
+  headRepositoryOwner: RepositoryOwner
+  id: ID!
+  includesCreatedEdit: Boolean!
+  isCrossRepository: Boolean!
+  isDraft: Boolean!
+  isInMergeQueue: Boolean!
+  isMergeQueueEnabled: Boolean!
+  isReadByViewer: Boolean
+  labels(after: String, before: String, first: Int, last: Int): LabelConnection
+  lastEditedAt: DateTime
+  latestOpinionatedReviews(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    writersOnly: Boolean = false
+  ): PullRequestReviewConnection
+  latestReviews(after: String, before: String, first: Int, last: Int): PullRequestReviewConnection
+  locked: Boolean!
+  maintainerCanModify: Boolean!
+  mergeCommit: Commit
+  mergeStateStatus: MergeStateStatus!
+  mergeable: MergeableState!
+  merged: Boolean!
+  mergedAt: DateTime
+  mergedBy: Actor
+  number: Int!
+  participants(after: String, before: String, first: Int, last: Int): UserConnection!
+  permalink: URI!
+  potentialMergeCommit: Commit
+  publishedAt: DateTime
+  reactionGroups: [ReactionGroup!]
+  reactions(
+    after: String
+    before: String
+    content: ReactionContent
+    first: Int
+    last: Int
+    orderBy: ReactionOrder
+  ): ReactionConnection!
+  repository: Repository!
+  resourcePath: URI!
+  revertResourcePath: URI!
+  revertUrl: URI!
+  reviewDecision: PullRequestReviewDecision
+  reviewRequests(after: String, before: String, first: Int, last: Int): ReviewRequestConnection
+  reviews(
+    after: String
+    author: String
+    before: String
+    first: Int
+    last: Int
+    states: [PullRequestReviewState!]
+  ): PullRequestReviewConnection
+  state: PullRequestState!
+  statusCheckRollup: StatusCheckRollup
+  suggestedReviewers: [SuggestedReviewer]!
+  title: String!
+  titleHTML: HTML!
+  totalCommentsCount: Int
+  updatedAt: DateTime!
+  url: URI!
+  viewerCanApplySuggestion: Boolean!
+  viewerCanClose: Boolean!
+  viewerCanDeleteHeadRef: Boolean!
+  viewerCanDisableAutoMerge: Boolean!
+  viewerCanEditFiles: Boolean!
+  viewerCanEnableAutoMerge: Boolean!
+  viewerCanLabel: Boolean!
+  viewerCanMergeAsAdmin: Boolean!
+  viewerCanReact: Boolean!
+  viewerCanReopen: Boolean!
+  viewerCanSubscribe: Boolean!
+  viewerCanUpdate: Boolean!
+  viewerCanUpdateBranch: Boolean!
+  viewerCannotUpdateReasons: [CommentCannotUpdateReason!]!
+  viewerDidAuthor: Boolean!
+  viewerLatestReview: PullRequestReview
+  viewerLatestReviewRequest: ReviewRequest
+  viewerMergeBodyText(mergeType: PullRequestMergeMethod): String!
+  viewerMergeHeadlineText(mergeType: PullRequestMergeMethod): String!
+  viewerSubscription: SubscriptionState
+}
+
+type PullRequestConnection {
+  edges: [PullRequestEdge]
+  nodes: [PullRequest]
+  totalCount: Int!
+}
+
+type PullRequestEdge {
+  cursor: String!
+  node: PullRequest
+}
+
+type PullRequestReview {
+  author: Actor
+  authorAssociation: CommentAuthorAssociation!
+  authorCanPushToRepository: Boolean!
+  body: String!
+  bodyHTML: HTML!
+  bodyText: String!
+  comments(after: String, before: String, first: Int, last: Int): PullRequestReviewCommentConnection!
+  commit: Commit
+  createdAt: DateTime!
+  createdViaEmail: Boolean!
+  databaseId: Int
+  editor: Actor
+  fullDatabaseId: BigInt
+  id: ID!
+  includesCreatedEdit: Boolean!
+  isMinimized: Boolean!
+  lastEditedAt: DateTime
+  minimizedReason: String
+  publishedAt: DateTime
+  pullRequest: PullRequest!
+  reactionGroups: [ReactionGroup!]
+  reactions(
+    after: String
+    before: String
+    content: ReactionContent
+    first: Int
+    last: Int
+    orderBy: ReactionOrder
+  ): ReactionConnection!
+  repository: Repository!
+  resourcePath: URI!
+  state: PullRequestReviewState!
+  submittedAt: DateTime
+  updatedAt: DateTime!
+  url: URI!
+  viewerCanDelete: Boolean!
+  viewerCanMinimize: Boolean!
+  viewerCanReact: Boolean!
+  viewerCanUnminimize: Boolean!
+  viewerCanUpdate: Boolean!
+  viewerCannotUpdateReasons: [CommentCannotUpdateReason!]!
+  viewerDidAuthor: Boolean!
+}
+
+type PullRequestReviewComment {
+  author: Actor
+  authorAssociation: CommentAuthorAssociation!
+  body: String!
+  bodyHTML: HTML!
+  bodyText: String!
+  commit: Commit
+  createdAt: DateTime!
+  createdViaEmail: Boolean!
+  databaseId: Int
+  diffHunk: String!
+  draftedAt: DateTime!
+  editor: Actor
+  fullDatabaseId: BigInt
+  id: ID!
+  includesCreatedEdit: Boolean!
+  isMinimized: Boolean!
+  lastEditedAt: DateTime
+  line: Int
+  minimizedReason: String
+  originalCommit: Commit
+  originalLine: Int
+  originalPosition: Int!
+  originalStartLine: Int
+  outdated: Boolean!
+  path: String!
+  position: Int
+  publishedAt: DateTime
+  pullRequest: PullRequest!
+  pullRequestReview: PullRequestReview
+  reactionGroups: [ReactionGroup!]
+  reactions(
+    after: String
+    before: String
+    content: ReactionContent
+    first: Int
+    last: Int
+    orderBy: ReactionOrder
+  ): ReactionConnection!
+  replyTo: PullRequestReviewComment
+  repository: Repository!
+  resourcePath: URI!
+  startLine: Int
+  state: PullRequestReviewCommentState!
+  subjectType: PullRequestReviewThreadSubjectType!
+  updatedAt: DateTime!
+  url: URI!
+  viewerCanDelete: Boolean!
+  viewerCanMinimize: Boolean!
+  viewerCanReact: Boolean!
+  viewerCanUnminimize: Boolean!
+  viewerCanUpdate: Boolean!
+  viewerCannotUpdateReasons: [CommentCannotUpdateReason!]!
+  viewerDidAuthor: Boolean!
+}
+
+type PullRequestReviewCommentConnection {
+  edges: [PullRequestReviewCommentEdge]
+  nodes: [PullRequestReviewComment]
+  totalCount: Int!
+}
+
+type PullRequestReviewCommentEdge {
+  cursor: String!
+  node: PullRequestReviewComment
+}
+
+type PullRequestReviewConnection {
+  edges: [PullRequestReviewEdge]
+  nodes: [PullRequestReview]
+  totalCount: Int!
+}
+
+type PullRequestReviewEdge {
+  cursor: String!
+  node: PullRequestReview
+}
+
+type PullRequestRevisionMarker {
+  createdAt: DateTime!
+  lastSeenCommit: Commit!
+  pullRequest: PullRequest!
+}
+
+type PullRequestTemplate {
+  body: String
+  filename: String
+  repository: Repository!
+}
+
+type Query {
+  codeOfConduct(key: String!): CodeOfConduct
+  codesOfConduct: [CodeOfConduct]
+  enterprise(slug: String!): Enterprise
+  enterpriseAdministratorInvitation(
+    enterpriseSlug: String!
+    role: EnterpriseAdministratorRole!
+    userLogin: String!
+  ): EnterpriseAdministratorInvitation
+  enterpriseAdministratorInvitationByToken(invitationToken: String!): EnterpriseAdministratorInvitation
+  enterpriseMemberInvitation(enterpriseSlug: String!, userLogin: String!): EnterpriseMemberInvitation
+  enterpriseMemberInvitationByToken(invitationToken: String!): EnterpriseMemberInvitation
+  id: ID!
+  license(key: String!): License
+  licenses: [License]!
+  meta: GitHubMetadata!
+  organization(login: String!): Organization
+  relay: Query!
+  repository(name: String!, owner: String!): Repository
+  repositoryOwner(login: String!): RepositoryOwner
+  topic(name: String!): Topic
+  user(login: String!): User
+  viewer: User!
+}
+
+type Reaction {
+  content: ReactionContent!
+  createdAt: DateTime!
+  databaseId: Int
+  id: ID!
+  user: User
+}
+
+type ReactionConnection {
+  edges: [ReactionEdge]
+  nodes: [Reaction]
+  totalCount: Int!
+  viewerHasReacted: Boolean!
+}
+
+type ReactionEdge {
+  cursor: String!
+  node: Reaction
+}
+
+type ReactionGroup {
+  content: ReactionContent!
+  createdAt: DateTime
+  viewerHasReacted: Boolean!
+}
+
+type Ref {
+  associatedPullRequests(
+    after: String
+    baseRefName: String
+    before: String
+    first: Int
+    headRefName: String
+    last: Int
+    orderBy: IssueOrder
+    states: [PullRequestState!]
+  ): PullRequestConnection!
+  id: ID!
+  name: String!
+  prefix: String!
+  repository: Repository!
+  target: GitObject
+}
+
+type RefConnection {
+  edges: [RefEdge]
+  nodes: [Ref]
+}
+
+type RefEdge {
+  node: Ref
+}
+
+type Release {
+  author: User
+  createdAt: DateTime!
+  databaseId: Int
+  description: String
+  descriptionHTML: HTML
+  id: ID!
+  immutable: Boolean!
+  isDraft: Boolean!
+  isLatest: Boolean!
+  isPrerelease: Boolean!
+  mentions(after: String, before: String, first: Int, last: Int): UserConnection
+  name: String
+  publishedAt: DateTime
+  reactionGroups: [ReactionGroup!]
+  reactions(
+    after: String
+    before: String
+    content: ReactionContent
+    first: Int
+    last: Int
+    orderBy: ReactionOrder
+  ): ReactionConnection!
+  repository: Repository!
+  resourcePath: URI!
+  shortDescriptionHTML: HTML
+  tag: Ref
+  tagCommit: Commit
+  tagName: String!
+  updatedAt: DateTime!
+  url: URI!
+  viewerCanReact: Boolean!
+}
+
+type ReleaseConnection {
+  edges: [ReleaseEdge]
+  nodes: [Release]
+  totalCount: Int!
+}
+
+type ReleaseEdge {
+  cursor: String!
+  node: Release
+}
+
+type Repository {
+  allowUpdateBranch: Boolean!
+  archivedAt: DateTime
+  assignableUsers(after: String, before: String, first: Int, last: Int): UserConnection!
+  autoMergeAllowed: Boolean!
+  codeOfConduct: CodeOfConduct
+  contactLinks: [RepositoryContactLink!]
+  createdAt: DateTime!
+  databaseId: Int
+  defaultBranchRef: Ref
+  deleteBranchOnMerge: Boolean!
+  description: String
+  descriptionHTML: HTML!
+  discussion(number: Int!): Discussion
+  discussions(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    states: [DiscussionState!] = []
+  ): DiscussionConnection!
+  diskUsage: Int
+  forkCount: Int!
+  forkingAllowed: Boolean!
+  forks(
+    affiliations: [RepositoryAffiliation]
+    after: String
+    before: String
+    first: Int
+    hasIssuesEnabled: Boolean
+    isLocked: Boolean
+    last: Int
+    ownerAffiliations: [RepositoryAffiliation] = [
+      OWNER,
+      COLLABORATOR
+    ]
+    privacy: RepositoryPrivacy
+    visibility: RepositoryVisibility
+  ): RepositoryConnection!
+  fundingLinks: [FundingLink!]!
+  hasDiscussionsEnabled: Boolean!
+  hasIssuesEnabled: Boolean!
+  hasProjectsEnabled: Boolean!
+  hasPullRequestsEnabled: Boolean!
+  hasSponsorshipsEnabled: Boolean!
+  hasVulnerabilityAlertsEnabled: Boolean!
+  hasWikiEnabled: Boolean!
+  homepageUrl: URI
+  id: ID!
+  interactionAbility: RepositoryInteractionAbility
+  isArchived: Boolean!
+  isBlankIssuesEnabled: Boolean!
+  isDisabled: Boolean!
+  isEmpty: Boolean!
+  isFork: Boolean!
+  isInOrganization: Boolean!
+  isLocked: Boolean!
+  isMirror: Boolean!
+  isPrivate: Boolean!
+  isSecurityPolicyEnabled: Boolean
+  isTemplate: Boolean!
+  isUserConfigurationRepository: Boolean!
+  issue(number: Int!): Issue
+  issueOrPullRequest(number: Int!): IssueOrPullRequest
+  issueTemplates: [IssueTemplate!]
+  issues(
+    after: String
+    before: String
+    filterBy: IssueFilters
+    first: Int
+    labels: [String!]
+    last: Int
+    orderBy: IssueOrder
+    states: [IssueState!]
+  ): IssueConnection!
+  label(name: String!): Label
+  labels(after: String, before: String, first: Int, last: Int): LabelConnection
+  latestRelease: Release
+  licenseInfo: License
+  lockReason: RepositoryLockReason
+  mentionableUsers(after: String, before: String, first: Int, last: Int): UserConnection!
+  mergeCommitAllowed: Boolean!
+  mergeCommitMessage: MergeCommitMessage!
+  mergeCommitTitle: MergeCommitTitle!
+  mirrorUrl: URI
+  name: String!
+  nameWithOwner: String!
+  object(expression: String): GitObject
+  openGraphImageUrl: URI!
+  owner: RepositoryOwner!
+  parent: Repository
+  project(number: Int!): Project
+  projects(after: String, before: String, first: Int, last: Int): ProjectConnection!
+  projectsResourcePath: URI!
+  projectsUrl: URI!
+  pullRequest(number: Int!): PullRequest
+  pullRequestCreationPolicy: PullRequestCreationPolicy
+  pullRequestTemplates: [PullRequestTemplate!]
+  pullRequests(
+    after: String
+    baseRefName: String
+    before: String
+    first: Int
+    headRefName: String
+    labels: [String!]
+    last: Int
+    orderBy: IssueOrder
+    states: [PullRequestState!]
+  ): PullRequestConnection!
+  pushedAt: DateTime
+  rebaseMergeAllowed: Boolean!
+  ref(qualifiedName: String!): Ref
+  refs(after: String, before: String, first: Int, last: Int, refPrefix: String!): RefConnection
+  release(tagName: String!): Release
+  releases(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    orderBy: ReleaseOrder
+  ): ReleaseConnection!
+  repositoryCustomPropertyValue(propertyName: String!): RepositoryCustomPropertyValue
+  repositoryCustomPropertyValues(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): RepositoryCustomPropertyValueConnection
+  repositoryTopics(after: String, before: String, first: Int, last: Int): RepositoryTopicConnection!
+  resourcePath: URI!
+  securityPolicyUrl: URI
+  shortDescriptionHTML: HTML!
+  squashMergeAllowed: Boolean!
+  squashMergeCommitMessage: SquashMergeCommitMessage!
+  squashMergeCommitTitle: SquashMergeCommitTitle!
+  squashPrTitleUsedAsDefault: Boolean!
+  sshUrl: GitSSHRemote!
+  stargazerCount: Int!
+  suggestedActors(
+    after: String
+    before: String
+    capabilities: [RepositorySuggestedActorFilter!]!
+    first: Int
+    last: Int
+  ): ActorConnection!
+  tempCloneToken: String
+  templateRepository: Repository
+  updatedAt: DateTime!
+  url: URI!
+  usesCustomOpenGraphImage: Boolean!
+  viewerCanAdminister: Boolean!
+  viewerCanCreateProjects: Boolean!
+  viewerCanSeeIssueFields: Boolean!
+  viewerCanSubscribe: Boolean!
+  viewerCanUpdateTopics: Boolean!
+  viewerDefaultCommitEmail: String
+  viewerDefaultMergeMethod: PullRequestMergeMethod!
+  viewerHasStarred: Boolean!
+  viewerPermission: RepositoryPermission
+  viewerPossibleCommitEmails: [String!]
+  viewerSubscription: SubscriptionState
+  visibility: RepositoryVisibility!
+  vulnerabilityAlert(number: Int!): RepositoryVulnerabilityAlert
+  vulnerabilityAlerts(
+    after: String
+    before: String
+    dependencyScopes: [RepositoryVulnerabilityAlertDependencyScope!]
+    first: Int
+    last: Int
+    states: [RepositoryVulnerabilityAlertState!]
+  ): RepositoryVulnerabilityAlertConnection
+  watchers(after: String, before: String, first: Int, last: Int): UserConnection!
+  webCommitSignoffRequired: Boolean!
+}
+
+type RepositoryConnection {
+  edges: [RepositoryEdge]
+  nodes: [Repository]
+  totalCount: Int!
+  totalDiskUsage: Int!
+}
+
+type RepositoryContactLink {
+  about: String!
+  name: String!
+  url: URI!
+}
+
+type RepositoryCustomPropertyValue {
+  propertyName: String!
+}
+
+type RepositoryCustomPropertyValueConnection {
+  edges: [RepositoryCustomPropertyValueEdge]
+  nodes: [RepositoryCustomPropertyValue]
+}
+
+type RepositoryCustomPropertyValueEdge {
+  node: RepositoryCustomPropertyValue
+}
+
+type RepositoryEdge {
+  cursor: String!
+  node: Repository
+}
+
+type RepositoryInteractionAbility {
+  expiresAt: DateTime
+  limit: RepositoryInteractionLimit!
+  origin: RepositoryInteractionLimitOrigin!
+}
+
+type RepositoryTopic {
+  topic: Topic!
+}
+
+type RepositoryTopicConnection {
+  edges: [RepositoryTopicEdge]
+  nodes: [RepositoryTopic]
+}
+
+type RepositoryTopicEdge {
+  node: RepositoryTopic
+}
+
+type RepositoryVulnerabilityAlert {
+  autoDismissedAt: DateTime
+  createdAt: DateTime!
+  dependencyRelationship: RepositoryVulnerabilityAlertDependencyRelationship
+  dependencyScope: RepositoryVulnerabilityAlertDependencyScope
+  dismissComment: String
+  dismissReason: String
+  dismissedAt: DateTime
+  dismisser: User
+  fixedAt: DateTime
+  id: ID!
+  number: Int!
+  repository: Repository!
+  state: RepositoryVulnerabilityAlertState!
+  vulnerableManifestFilename: String!
+  vulnerableManifestPath: String!
+  vulnerableRequirements: String
+}
+
+type RepositoryVulnerabilityAlertConnection {
+  edges: [RepositoryVulnerabilityAlertEdge]
+  nodes: [RepositoryVulnerabilityAlert]
+  totalCount: Int!
+}
+
+type RepositoryVulnerabilityAlertEdge {
+  cursor: String!
+  node: RepositoryVulnerabilityAlert
+}
+
+type ReviewRequest {
+  asCodeOwner: Boolean!
+  databaseId: Int
+  id: ID!
+  pullRequest: PullRequest!
+  requestedReviewer: RequestedReviewer
+}
+
+type ReviewRequestConnection {
+  edges: [ReviewRequestEdge]
+  nodes: [ReviewRequest]
+  totalCount: Int!
+}
+
+type ReviewRequestEdge {
+  cursor: String!
+  node: ReviewRequest
+}
+
+type StatusCheckRollup {
+  commit: Commit
+  id: ID!
+  state: StatusState!
+}
+
+type SuggestedReviewer {
+  isAuthor: Boolean!
+  isCommenter: Boolean!
+  reviewer: User!
+}
+
+type Team {
+  avatarUrl: URI
+}
+
+type Topic {
+  relatedTopics(first: Int = 3): [Topic!]!
+  repositories(
+    affiliations: [RepositoryAffiliation]
+    after: String
+    before: String
+    first: Int
+    hasIssuesEnabled: Boolean
+    isLocked: Boolean
+    last: Int
+    ownerAffiliations: [RepositoryAffiliation] = [
+      OWNER,
+      COLLABORATOR
+    ]
+    privacy: RepositoryPrivacy
+    visibility: RepositoryVisibility
+  ): RepositoryConnection!
+}
+
+type User implements Actor & RepositoryOwner {
+  anyPinnableItems(type: PinnableItemType): Boolean!
+  avatarUrl: URI!
+  bio: String
+  bioHTML: HTML!
+  canReceiveOrganizationEmailsWhenNotificationsRestricted(login: String!): Boolean!
+  company: String
+  companyHTML: HTML!
+  createdAt: DateTime!
+  databaseId: Int
+  email: String!
+  enterprises(after: String, before: String, first: Int, last: Int): EnterpriseConnection
+  estimatedNextSponsorsPayoutInCents: Int!
+  followers(after: String, before: String, first: Int, last: Int): FollowerConnection!
+  following(after: String, before: String, first: Int, last: Int): FollowingConnection!
+  gist(name: String!): Gist
+  gists(after: String, before: String, first: Int, last: Int): GistConnection!
+  hasSponsorsListing: Boolean!
+  id: ID!
+  interactionAbility: RepositoryInteractionAbility
+  isBountyHunter: Boolean!
+  isCampusExpert: Boolean!
+  isDeveloperProgramMember: Boolean!
+  isEmployee: Boolean!
+  isFollowingViewer: Boolean!
+  isGitHubStar: Boolean!
+  isHireable: Boolean!
+  isSiteAdmin: Boolean!
+  isSponsoredBy(accountLogin: String!): Boolean!
+  isSponsoringViewer: Boolean!
+  isViewer: Boolean!
+  issues(
+    after: String
+    before: String
+    first: Int
+    labels: [String!]
+    last: Int
+    states: [IssueState!]
+  ): IssueConnection!
+  location: String
+  login: String!
+  monthlyEstimatedSponsorsIncomeInCents: Int!
+  name: String
+  organization(login: String!): Organization
+  organizationVerifiedDomainEmails(login: String!): [String!]!
+  organizations(after: String, before: String, first: Int, last: Int): OrganizationConnection!
+  pinnedItemsRemaining: Int!
+  project(number: Int!): Project
+  projects(after: String, before: String, first: Int, last: Int): ProjectConnection!
+  projectsResourcePath: URI!
+  projectsUrl: URI!
+  pronouns: String
+  pullRequests(
+    after: String
+    baseRefName: String
+    before: String
+    first: Int
+    headRefName: String
+    labels: [String!]
+    last: Int
+    orderBy: IssueOrder
+    states: [PullRequestState!]
+  ): PullRequestConnection!
+  repositories(
+    affiliations: [RepositoryAffiliation]
+    after: String
+    before: String
+    first: Int
+    hasIssuesEnabled: Boolean
+    last: Int
+    ownerAffiliations: [RepositoryAffiliation] = [
+      OWNER,
+      COLLABORATOR
+    ]
+    privacy: RepositoryPrivacy
+    visibility: RepositoryVisibility
+  ): RepositoryConnection!
+  repositoriesContributedTo(
+    after: String
+    before: String
+    contributionTypes: [RepositoryContributionType]
+    first: Int
+    hasIssues: Boolean
+    isLocked: Boolean
+    last: Int
+    privacy: RepositoryPrivacy
+  ): RepositoryConnection!
+  repository(name: String!): Repository
+  repositoryDiscussions(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    repositoryId: ID
+    states: [DiscussionState!] = []
+  ): DiscussionConnection!
+  resourcePath: URI!
+  topRepositories(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    orderBy: RepositoryOrder!
+    since: DateTime
+  ): RepositoryConnection!
+  totalSponsorshipAmountAsSponsorInCents: Int
+  twitterUsername: String
+  updatedAt: DateTime!
+  url: URI!
+  userViewType: UserViewType!
+  viewerCanChangePinnedItems: Boolean!
+  viewerCanCreateProjects: Boolean!
+  viewerCanFollow: Boolean!
+  viewerCanSponsor: Boolean!
+  viewerCopilotAgentCreatesChannel: String
+  viewerCopilotAgentLogUpdatesChannel: String
+  viewerCopilotAgentTaskUpdatesChannel: String
+  viewerCopilotAgentUpdatesChannel: String
+  viewerIsFollowing: Boolean!
+  viewerIsSponsoring: Boolean!
+  watching(
+    affiliations: [RepositoryAffiliation]
+    after: String
+    before: String
+    first: Int
+    hasIssuesEnabled: Boolean
+    isLocked: Boolean
+    last: Int
+    ownerAffiliations: [RepositoryAffiliation] = [
+      OWNER,
+      COLLABORATOR
+    ]
+    privacy: RepositoryPrivacy
+    visibility: RepositoryVisibility
+  ): RepositoryConnection!
+  websiteUrl: URI
+}
+
+type UserConnection {
+  edges: [UserEdge]
+  nodes: [User]
+}
+
+type UserEdge {
+  node: User
+}
+
+union IssueOrPullRequest = Issue | PullRequest
+
+union RequestedReviewer = Bot | EnterpriseTeam | Mannequin | Team | User
+
+input IssueDependencyOrder {
+  direction: OrderDirection!
+  field: IssueDependencyOrderField!
+}
+
+input IssueFilters {
+  createdBy: String
+  since: DateTime
+  states: [IssueState!]
+}
+
+input IssueOrder {
+  direction: OrderDirection!
+  field: IssueOrderField!
+}
+
+input PullRequestOrder {
+  direction: OrderDirection!
+  field: PullRequestOrderField!
+}
+
+input ReactionOrder {
+  direction: OrderDirection!
+  field: ReactionOrderField!
+}
+
+input ReleaseOrder {
+  direction: OrderDirection!
+  field: ReleaseOrderField!
+}
+
+input RepositoryOrder {
+  direction: OrderDirection!
+  field: RepositoryOrderField!
+}
+
+enum CommentAuthorAssociation {
+  COLLABORATOR
+  CONTRIBUTOR
+  FIRST_TIMER
+  FIRST_TIME_CONTRIBUTOR
+  MEMBER
+  NONE
+  OWNER
+}
+
+enum CommentCannotUpdateReason {
+  ARCHIVED
+  INSUFFICIENT_ACCESS
+  LOCKED
+  MAINTENANCE
+}
+
+enum DiscussionState {
+  CLOSED
+  OPEN
+}
+
+enum DiscussionStateReason {
+  OUTDATED
+  REOPENED
+}
+
+enum EnterpriseAdministratorRole {
+  UNAFFILIATED
+}
+
+enum FundingPlatform {
+  GITHUB
+}
+
+enum IssueDependencyOrderField {
+  DEPENDENCY_ADDED_AT
+}
+
+enum IssueOrderField {
+  COMMENTS
+}
+
+enum IssueState {
+  CLOSED
+  OPEN
+}
+
+enum IssueStateReason {
+  COMPLETED
+  NOT_PLANNED
+  REOPENED
+}
+
+enum LockReason {
+  OFF_TOPIC
+  RESOLVED
+  SPAM
+  TOO_HEATED
+}
+
+enum MergeCommitMessage {
+  PR_TITLE
+}
+
+enum MergeCommitTitle {
+  PR_TITLE
+}
+
+enum MergeStateStatus {
+  DRAFT
+}
+
+enum MergeableState {
+  CONFLICTING
+  MERGEABLE
+  UNKNOWN
+}
+
+enum OrderDirection {
+  DESC
+}
+
+enum PinnableItemType {
+  PULL_REQUEST
+}
+
+enum ProjectState {
+  CLOSED
+}
+
+enum PullRequestCreationPolicy {
+  ALL
+  COLLABORATORS_ONLY
+}
+
+enum PullRequestMergeMethod {
+  SQUASH
+}
+
+enum PullRequestOrderField {
+  CREATED_AT
+  UPDATED_AT
+}
+
+enum PullRequestReviewCommentState {
+  PENDING
+  SUBMITTED
+}
+
+enum PullRequestReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+  REVIEW_REQUIRED
+}
+
+enum PullRequestReviewState {
+  APPROVED
+  CHANGES_REQUESTED
+  COMMENTED
+  DISMISSED
+  PENDING
+}
+
+enum PullRequestReviewThreadSubjectType {
+  FILE
+  LINE
+}
+
+enum PullRequestState {
+  CLOSED
+  MERGED
+  OPEN
+}
+
+enum ReactionContent {
+  LAUGH
+}
+
+enum ReactionOrderField {
+  CREATED_AT
+}
+
+enum ReleaseOrderField {
+  CREATED_AT
+  NAME
+}
+
+enum RepositoryAffiliation {
+  COLLABORATOR
+}
+
+enum RepositoryContributionType {
+  COMMIT
+  ISSUE
+  PULL_REQUEST
+  PULL_REQUEST_REVIEW
+  REPOSITORY
+}
+
+enum RepositoryInteractionLimit {
+  COLLABORATORS_ONLY
+  CONTRIBUTORS_ONLY
+  EXISTING_USERS
+  NO_LIMIT
+}
+
+enum RepositoryInteractionLimitOrigin {
+  REPOSITORY
+  USER
+}
+
+enum RepositoryLockReason {
+  BILLING
+  MIGRATING
+  MOVING
+  RENAME
+  TRADE_RESTRICTION
+  TRANSFERRING_OWNERSHIP
+}
+
+enum RepositoryOrderField {
+  PUSHED_AT
+  STARGAZERS
+  UPDATED_AT
+}
+
+enum RepositoryPermission {
+  ADMIN
+  MAINTAIN
+  READ
+  TRIAGE
+  WRITE
+}
+
+enum RepositoryPrivacy {
+  PRIVATE
+  PUBLIC
+}
+
+enum RepositorySuggestedActorFilter {
+  CAN_BE_ASSIGNED
+  CAN_BE_AUTHOR
+}
+
+enum RepositoryVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+enum RepositoryVulnerabilityAlertDependencyRelationship {
+  DIRECT
+  INCONCLUSIVE
+  TRANSITIVE
+  UNKNOWN
+}
+
+enum RepositoryVulnerabilityAlertDependencyScope {
+  DEVELOPMENT
+  RUNTIME
+}
+
+enum RepositoryVulnerabilityAlertState {
+  AUTO_DISMISSED
+  DISMISSED
+  FIXED
+  OPEN
+}
+
+enum SquashMergeCommitMessage {
+  PR_BODY
+}
+
+enum SquashMergeCommitTitle {
+  PR_TITLE
+}
+
+enum StatusState {
+  FAILURE
+}
+
+enum SubscriptionState {
+  UNSUBSCRIBED
+}
+
+enum ThreadSubscriptionFormAction {
+  SUBSCRIBE
+}
+
+enum ThreadSubscriptionState {
+  UNAVAILABLE
+}
+
+enum TrackedIssueStates {
+  CLOSED
+  OPEN
+}
+
+enum UserViewType {
+  PUBLIC
+}
+
+scalar BigInt
+
+scalar DateTime
+
+scalar GitObjectID
+
+scalar GitSSHRemote
+
+scalar HTML
+
+scalar URIinterface HovercardContext {
+  message: String!
+}
+
+type AddedToMergeQueueEvent {
+  createdAt: DateTime!
+}
+
+type AddedToProjectEvent {
+  createdAt: DateTime!
+}
+
+type AddedToProjectV2Event {
+  createdAt: DateTime!
+}
+
+type App {
+  clientId: String
+}
+
+type AssignedEvent {
+  createdAt: DateTime!
+}
+
+type AssigneeConnection {
+  nodes: [Assignee]
+}
+
+type AutoMergeDisabledEvent {
+  createdAt: DateTime!
+}
+
+type AutoMergeEnabledEvent {
+  createdAt: DateTime!
+}
+
+type AutoMergeRequest {
+  authorEmail: String
+  commitBody: String
+  commitHeadline: String
+  enabledAt: DateTime
+  enabledBy: Actor
+  mergeMethod: PullRequestMergeMethod!
+  pullRequest: PullRequest!
+}
+
+type AutoRebaseEnabledEvent {
+  createdAt: DateTime!
+}
+
+type AutoSquashEnabledEvent {
+  createdAt: DateTime!
+}
+
+type AutomaticBaseChangeFailedEvent {
+  createdAt: DateTime!
+}
+
+type AutomaticBaseChangeSucceededEvent {
+  createdAt: DateTime!
+}
+
+type BaseRefChangedEvent {
+  actor: Actor
+  createdAt: DateTime!
+  currentRefName: String!
+  databaseId: Int
+  id: ID!
+  previousRefName: String!
+  pullRequest: PullRequest!
+}
+
+type BaseRefDeletedEvent {
+  baseRefName: String
+}
+
+type BaseRefForcePushedEvent {
+  createdAt: DateTime!
+}
+
+type BlockedByAddedEvent {
+  createdAt: DateTime!
+}
+
+type BlockedByRemovedEvent {
+  createdAt: DateTime!
+}
+
+type BlockingAddedEvent {
+  createdAt: DateTime!
+}
+
+type BlockingRemovedEvent {
+  createdAt: DateTime!
+}
+
+type ClosedEvent {
+  createdAt: DateTime!
+}
+
+type CommentDeletedEvent {
+  createdAt: DateTime!
+}
+
+extend type Commit {
+  deployments(after: String, before: String, first: Int, last: Int): DeploymentConnection
+}
+
+type CommitCommentThread {
+  id: ID!
+}
+
+type ConnectedEvent {
+  createdAt: DateTime!
+}
+
+type ConvertToDraftEvent {
+  createdAt: DateTime!
+}
+
+type ConvertedFromDraftEvent {
+  createdAt: DateTime!
+}
+
+type ConvertedNoteToIssueEvent {
+  createdAt: DateTime!
+}
+
+type ConvertedToDiscussionEvent {
+  createdAt: DateTime!
+}
+
+type CrossReferencedEvent {
+  actor: Actor
+  createdAt: DateTime!
+  id: ID!
+  isCrossRepository: Boolean!
+  referencedAt: DateTime!
+  resourcePath: URI!
+  source: ReferencedSubject!
+  target: ReferencedSubject!
+  url: URI!
+  willCloseTarget: Boolean!
+}
+
+type DemilestonedEvent {
+  createdAt: DateTime!
+}
+
+type DeployedEvent {
+  actor: Actor
+  createdAt: DateTime!
+  databaseId: Int
+  deployment: Deployment!
+  id: ID!
+  pullRequest: PullRequest!
+  ref: Ref
+}
+
+type Deployment {
+  commitOid: String!
+}
+
+type DeploymentConnection {
+  edges: [DeploymentEdge]
+}
+
+type DeploymentEdge {
+  node: Deployment
+}
+
+type DeploymentEnvironmentChangedEvent {
+  createdAt: DateTime!
+}
+
+type DisconnectedEvent {
+  createdAt: DateTime!
+}
+
+extend type Discussion {
+  userContentEdits(after: String, before: String, first: Int, last: Int): UserContentEditConnection
+}
+
+type DraftIssue {
+  body: String!
+}
+
+extend type Enterprise {
+  enterpriseTeams(after: String, before: String, first: Int, last: Int): EnterpriseTeamConnection!
+}
+
+type EnterpriseTeamConnection {
+  edges: [EnterpriseTeamEdge]
+}
+
+type EnterpriseTeamEdge {
+  node: EnterpriseTeam
+}
+
+type HeadRefDeletedEvent {
+  createdAt: DateTime!
+}
+
+type HeadRefForcePushedEvent {
+  actor: Actor
+  afterCommit: Commit
+  beforeCommit: Commit
+  createdAt: DateTime!
+  id: ID!
+  pullRequest: PullRequest!
+  ref: Ref
+}
+
+type HeadRefRestoredEvent {
+  actor: Actor
+  createdAt: DateTime!
+  id: ID!
+  pullRequest: PullRequest!
+}
+
+type Hovercard {
+  contexts: [HovercardContext!]!
+}
+
+extend type Issue {
+  assignedActors(after: String, before: String, first: Int, last: Int): AssigneeConnection!
+  comments(after: String, before: String, first: Int, last: Int): IssueCommentConnection!
+  hovercard: Hovercard!
+  issueDependenciesSummary: IssueDependenciesSummary!
+  issueFieldValues(after: String, before: String, first: Int, last: Int): IssueFieldValueConnection
+  milestone: Milestone
+  projectCards(after: String, before: String, first: Int, last: Int): ProjectCardConnection!
+  projectItems(
+    after: String
+    before: String
+    first: Int
+    includeArchived: Boolean = true
+    last: Int
+  ): ProjectV2ItemConnection
+  projectsV2(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+  suggestedActors(after: String, before: String, first: Int, last: Int): AssigneeConnection!
+  timeline(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    since: DateTime
+  ): IssueTimelineConnection!
+  timelineItems(
+    after: String
+    before: String
+    first: Int
+    itemTypes: [IssueTimelineItemsItemType!]
+    last: Int
+    since: DateTime
+    skip: Int
+  ): IssueTimelineItemsConnection!
+  userContentEdits(after: String, before: String, first: Int, last: Int): UserContentEditConnection
+}
+
+type IssueComment {
+  authorAssociation: CommentAuthorAssociation!
+}
+
+type IssueCommentConnection {
+  nodes: [IssueComment]
+}
+
+type IssueCommentPinnedEvent {
+  createdAt: DateTime!
+}
+
+type IssueCommentUnpinnedEvent {
+  createdAt: DateTime!
+}
+
+extend type IssueConnection {
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type IssueDependenciesSummary {
+  blockedBy: Int!
+}
+
+type IssueFieldAddedEvent {
+  color: String
+}
+
+type IssueFieldChangedEvent {
+  createdAt: DateTime!
+}
+
+type IssueFieldDateValue {
+  id: ID!
+}
+
+type IssueFieldNumberValue {
+  id: ID!
+}
+
+type IssueFieldRemovedEvent {
+  createdAt: DateTime!
+}
+
+type IssueFieldSingleSelectValue {
+  color: IssueFieldSingleSelectOptionColor!
+}
+
+type IssueFieldTextValue {
+  id: ID!
+}
+
+type IssueFieldValueConnection {
+  edges: [IssueFieldValueEdge]
+  nodes: [IssueFieldValue]
+}
+
+type IssueFieldValueEdge {
+  node: IssueFieldValue
+}
+
+type IssueTimelineConnection {
+  edges: [IssueTimelineItemEdge]
+  nodes: [IssueTimelineItem]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type IssueTimelineItemEdge {
+  cursor: String!
+  node: IssueTimelineItem
+}
+
+type IssueTimelineItemsConnection {
+  edges: [IssueTimelineItemsEdge]
+  filteredCount: Int!
+  nodes: [IssueTimelineItems]
+  pageCount: Int!
+  pageInfo: PageInfo!
+  totalCount: Int!
+  updatedAt: DateTime!
+}
+
+type IssueTimelineItemsEdge {
+  cursor: String!
+  node: IssueTimelineItems
+}
+
+type IssueTypeAddedEvent {
+  createdAt: DateTime!
+}
+
+type IssueTypeChangedEvent {
+  createdAt: DateTime!
+}
+
+type IssueTypeRemovedEvent {
+  createdAt: DateTime!
+}
+
+type LabeledEvent {
+  createdAt: DateTime!
+}
+
+type LockedEvent {
+  createdAt: DateTime!
+}
+
+type MarkedAsDuplicateEvent {
+  createdAt: DateTime!
+}
+
+type MarketplaceListing {
+  extendedDescriptionHTML: HTML!
+  fullDescriptionHTML: HTML!
+  howItWorksHTML: HTML!
+}
+
+type MarketplaceListingConnection {
+  edges: [MarketplaceListingEdge]
+  nodes: [MarketplaceListing]
+  pageInfo: PageInfo!
+}
+
+type MarketplaceListingEdge {
+  node: MarketplaceListing
+}
+
+type MentionedEvent {
+  createdAt: DateTime!
+}
+
+type MergeQueue {
+  entries(after: String, before: String, first: Int, last: Int): MergeQueueEntryConnection
+}
+
+type MergeQueueEntry {
+  baseCommit: Commit
+  enqueuedAt: DateTime!
+  estimatedTimeToMerge: Int
+  headCommit: Commit
+  id: ID!
+  jump: Boolean!
+  mergeQueue: MergeQueue
+  position: Int!
+  pullRequest: PullRequest
+  solo: Boolean!
+  state: MergeQueueEntryState!
+}
+
+type MergeQueueEntryConnection {
+  edges: [MergeQueueEntryEdge]
+  nodes: [MergeQueueEntry]
+}
+
+type MergeQueueEntryEdge {
+  node: MergeQueueEntry
+}
+
+type MergedEvent {
+  actor: Actor
+  commit: Commit
+  createdAt: DateTime!
+  id: ID!
+  mergeRef: Ref
+  mergeRefName: String!
+  pullRequest: PullRequest!
+  resourcePath: URI!
+  url: URI!
+}
+
+type Milestone {
+  closed: Boolean!
+  closedAt: DateTime
+  closedIssueCount: Int!
+  createdAt: DateTime!
+  description: String
+  descriptionHTML: String
+  dueOn: DateTime
+  id: ID!
+  issues(after: String, before: String, first: Int, last: Int): IssueConnection!
+  number: Int!
+  openIssueCount: Int!
+  progressPercentage: Float!
+  pullRequests(
+    after: String
+    baseRefName: String
+    before: String
+    first: Int
+    headRefName: String
+    last: Int
+    orderBy: IssueOrder
+    states: [PullRequestState!]
+  ): PullRequestConnection!
+  repository: Repository!
+  resourcePath: URI!
+  state: MilestoneState!
+  title: String!
+  updatedAt: DateTime!
+  url: URI!
+  viewerCanClose: Boolean!
+  viewerCanReopen: Boolean!
+}
+
+type MilestoneConnection {
+  edges: [MilestoneEdge]
+  nodes: [Milestone]
+}
+
+type MilestoneEdge {
+  node: Milestone
+}
+
+type MilestonedEvent {
+  createdAt: DateTime!
+}
+
+type MovedColumnsInProjectEvent {
+  createdAt: DateTime!
+}
+
+extend type Organization {
+  projectsV2(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+  recentProjects(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+}
+
+type PageInfo {
+  endCursor: String
+}
+
+type ParentIssueAddedEvent {
+  createdAt: DateTime!
+}
+
+type ParentIssueRemovedEvent {
+  createdAt: DateTime!
+}
+
+type PinnedEvent {
+  createdAt: DateTime!
+}
+
+type ProjectCard {
+  content: ProjectCardItem
+  createdAt: DateTime!
+  databaseId: Int
+  id: ID!
+  isArchived: Boolean!
+  note: String
+  resourcePath: URI!
+  state: ProjectCardState
+  updatedAt: DateTime!
+  url: URI!
+}
+
+type ProjectCardConnection {
+  edges: [ProjectCardEdge]
+  nodes: [ProjectCard]
+}
+
+type ProjectCardEdge {
+  node: ProjectCard
+}
+
+type ProjectV2 {
+  closed: Boolean!
+}
+
+type ProjectV2Connection {
+  edges: [ProjectV2Edge]
+  nodes: [ProjectV2]
+}
+
+type ProjectV2Edge {
+  node: ProjectV2
+}
+
+type ProjectV2Field {
+  createdAt: DateTime!
+}
+
+type ProjectV2Item {
+  content: ProjectV2ItemContent
+  createdAt: DateTime!
+  databaseId: Int
+  fieldValueByName(name: String!): ProjectV2ItemFieldValue
+  fieldValues(after: String, before: String, first: Int, last: Int): ProjectV2ItemFieldValueConnection!
+  fullDatabaseId: BigInt
+  id: ID!
+  isArchived: Boolean!
+  project: ProjectV2!
+  type: ProjectV2ItemType!
+  updatedAt: DateTime!
+}
+
+type ProjectV2ItemConnection {
+  edges: [ProjectV2ItemEdge]
+  nodes: [ProjectV2Item]
+}
+
+type ProjectV2ItemEdge {
+  node: ProjectV2Item
+}
+
+type ProjectV2ItemFieldDateValue {
+  createdAt: DateTime!
+}
+
+type ProjectV2ItemFieldIterationValue {
+  createdAt: DateTime!
+}
+
+type ProjectV2ItemFieldLabelValue {
+  field: ProjectV2FieldConfiguration!
+}
+
+type ProjectV2ItemFieldMilestoneValue {
+  field: ProjectV2FieldConfiguration!
+}
+
+type ProjectV2ItemFieldNumberValue {
+  createdAt: DateTime!
+}
+
+type ProjectV2ItemFieldPullRequestValue {
+  field: ProjectV2FieldConfiguration!
+}
+
+type ProjectV2ItemFieldRepositoryValue {
+  field: ProjectV2FieldConfiguration!
+}
+
+type ProjectV2ItemFieldReviewerValue {
+  field: ProjectV2FieldConfiguration!
+}
+
+type ProjectV2ItemFieldSingleSelectValue {
+  color: ProjectV2SingleSelectFieldOptionColor!
+}
+
+type ProjectV2ItemFieldTextValue {
+  createdAt: DateTime!
+}
+
+type ProjectV2ItemFieldUserValue {
+  field: ProjectV2FieldConfiguration!
+}
+
+type ProjectV2ItemFieldValueConnection {
+  edges: [ProjectV2ItemFieldValueEdge]
+  nodes: [ProjectV2ItemFieldValue]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ProjectV2ItemFieldValueEdge {
+  cursor: String!
+  node: ProjectV2ItemFieldValue
+}
+
+type ProjectV2ItemIssueFieldValue {
+  field: ProjectV2FieldConfiguration!
+}
+
+type ProjectV2ItemStatusChangedEvent {
+  createdAt: DateTime!
+}
+
+type ProjectV2IterationField {
+  createdAt: DateTime!
+}
+
+type ProjectV2SingleSelectField {
+  createdAt: DateTime!
+}
+
+extend type PullRequest {
+  assignedActors(after: String, before: String, first: Int, last: Int): AssigneeConnection!
+  autoMergeRequest: AutoMergeRequest
+  comments(after: String, before: String, first: Int, last: Int): IssueCommentConnection!
+  commits(after: String, before: String, first: Int, last: Int): PullRequestCommitConnection!
+  files(after: String, before: String, first: Int, last: Int): PullRequestChangedFileConnection
+  hovercard: Hovercard!
+  mergeQueue: MergeQueue
+  mergeQueueEntry: MergeQueueEntry
+  milestone: Milestone
+  projectCards(after: String, before: String, first: Int, last: Int): ProjectCardConnection!
+  projectItems(
+    after: String
+    before: String
+    first: Int
+    includeArchived: Boolean = true
+    last: Int
+  ): ProjectV2ItemConnection
+  projectsV2(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+  reviewThreads(after: String, before: String, first: Int, last: Int): PullRequestReviewThreadConnection!
+  suggestedActors(after: String, before: String, first: Int, last: Int): AssigneeConnection!
+  timeline(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    since: DateTime
+  ): PullRequestTimelineConnection!
+  timelineItems(
+    after: String
+    before: String
+    first: Int
+    itemTypes: [PullRequestTimelineItemsItemType!]
+    last: Int
+    since: DateTime
+    skip: Int
+  ): PullRequestTimelineItemsConnection!
+  userContentEdits(after: String, before: String, first: Int, last: Int): UserContentEditConnection
+}
+
+type PullRequestChangedFile {
+  additions: Int!
+  changeType: PatchStatus!
+  deletions: Int!
+  path: String!
+  viewerViewedState: FileViewedState!
+}
+
+type PullRequestChangedFileConnection {
+  edges: [PullRequestChangedFileEdge]
+  nodes: [PullRequestChangedFile]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PullRequestChangedFileEdge {
+  cursor: String!
+  node: PullRequestChangedFile
+}
+
+type PullRequestCommit {
+  id: ID!
+}
+
+type PullRequestCommitCommentThread {
+  id: ID!
+}
+
+type PullRequestCommitConnection {
+  edges: [PullRequestCommitEdge]
+  nodes: [PullRequestCommit]
+}
+
+type PullRequestCommitEdge {
+  node: PullRequestCommit
+}
+
+extend type PullRequestConnection {
+  pageInfo: PageInfo!
+}
+
+extend type PullRequestReview {
+  userContentEdits(after: String, before: String, first: Int, last: Int): UserContentEditConnection
+}
+
+extend type PullRequestReviewConnection {
+  pageInfo: PageInfo!
+}
+
+type PullRequestReviewThread {
+  diffSide: DiffSide!
+  id: ID!
+  isCollapsed: Boolean!
+  isOutdated: Boolean!
+  isResolved: Boolean!
+  line: Int
+  originalLine: Int
+  originalStartLine: Int
+  path: String!
+  pullRequest: PullRequest!
+  repository: Repository!
+  resolvedBy: User
+  startDiffSide: DiffSide
+  startLine: Int
+  subjectType: PullRequestReviewThreadSubjectType!
+  viewerCanReply: Boolean!
+  viewerCanResolve: Boolean!
+  viewerCanUnresolve: Boolean!
+}
+
+type PullRequestReviewThreadConnection {
+  edges: [PullRequestReviewThreadEdge]
+  nodes: [PullRequestReviewThread]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PullRequestReviewThreadEdge {
+  cursor: String!
+  node: PullRequestReviewThread
+}
+
+type PullRequestTimelineConnection {
+  edges: [PullRequestTimelineItemEdge]
+  nodes: [PullRequestTimelineItem]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PullRequestTimelineItemEdge {
+  cursor: String!
+  node: PullRequestTimelineItem
+}
+
+type PullRequestTimelineItemsConnection {
+  edges: [PullRequestTimelineItemsEdge]
+  filteredCount: Int!
+  nodes: [PullRequestTimelineItems]
+  pageCount: Int!
+  pageInfo: PageInfo!
+  totalCount: Int!
+  updatedAt: DateTime!
+}
+
+type PullRequestTimelineItemsEdge {
+  cursor: String!
+  node: PullRequestTimelineItems
+}
+
+extend type Query {
+  marketplaceListing(slug: String!): MarketplaceListing
+  marketplaceListings(after: String, before: String, first: Int, last: Int): MarketplaceListingConnection!
+  search(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    query: String!
+    type: SearchType!
+  ): SearchResultItemConnection!
+  securityAdvisories(after: String, before: String, first: Int, last: Int): SecurityAdvisoryConnection!
+  securityAdvisory(ghsaId: String!): SecurityAdvisory
+  securityVulnerabilities(after: String, before: String, first: Int, last: Int): SecurityVulnerabilityConnection!
+  sponsorables(
+    after: String
+    before: String
+    ecosystem: DependencyGraphEcosystem
+    first: Int
+    last: Int
+  ): SponsorableItemConnection!
+}
+
+extend type ReactionConnection {
+  pageInfo: PageInfo!
+}
+
+type ReadyForReviewEvent {
+  createdAt: DateTime!
+}
+
+type ReferencedEvent {
+  createdAt: DateTime!
+}
+
+type RemovedFromMergeQueueEvent {
+  createdAt: DateTime!
+}
+
+type RemovedFromProjectEvent {
+  createdAt: DateTime!
+}
+
+type RemovedFromProjectV2Event {
+  createdAt: DateTime!
+}
+
+type RenamedTitleEvent {
+  createdAt: DateTime!
+}
+
+type ReopenedEvent {
+  createdAt: DateTime!
+}
+
+extend type Repository {
+  deployments(after: String, before: String, first: Int, last: Int): DeploymentConnection!
+  mergeQueue: MergeQueue
+  milestone(number: Int!): Milestone
+  milestones(after: String, before: String, first: Int, last: Int): MilestoneConnection
+  projectsV2(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+  recentProjects(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+}
+
+extend type RepositoryVulnerabilityAlert {
+  securityAdvisory: SecurityAdvisory
+}
+
+type ReviewDismissedEvent {
+  createdAt: DateTime!
+}
+
+extend type ReviewRequestConnection {
+  pageInfo: PageInfo!
+}
+
+type ReviewRequestRemovedEvent {
+  createdAt: DateTime!
+}
+
+type ReviewRequestedEvent {
+  actor: Actor
+  createdAt: DateTime!
+  id: ID!
+  pullRequest: PullRequest!
+  requestedReviewer: RequestedReviewer
+}
+
+type SearchResultItemConnection {
+  edges: [SearchResultItemEdge]
+  nodes: [SearchResultItem]
+}
+
+type SearchResultItemEdge {
+  node: SearchResultItem
+}
+
+type SecurityAdvisory {
+  vulnerabilities(after: String, before: String, first: Int, last: Int): SecurityVulnerabilityConnection!
+}
+
+type SecurityAdvisoryConnection {
+  edges: [SecurityAdvisoryEdge]
+  nodes: [SecurityAdvisory]
+}
+
+type SecurityAdvisoryEdge {
+  node: SecurityAdvisory
+}
+
+type SecurityVulnerability {
+  advisory: SecurityAdvisory!
+}
+
+type SecurityVulnerabilityConnection {
+  edges: [SecurityVulnerabilityEdge]
+  nodes: [SecurityVulnerability]
+}
+
+type SecurityVulnerabilityEdge {
+  node: SecurityVulnerability
+}
+
+type SponsorableItemConnection {
+  edges: [SponsorableItemEdge]
+  nodes: [SponsorableItem]
+  pageInfo: PageInfo!
+}
+
+type SponsorableItemEdge {
+  node: SponsorableItem
+}
+
+type SubIssueAddedEvent {
+  createdAt: DateTime!
+}
+
+type SubIssueRemovedEvent {
+  createdAt: DateTime!
+}
+
+type SubscribedEvent {
+  createdAt: DateTime!
+}
+
+type TransferredEvent {
+  createdAt: DateTime!
+}
+
+type UnassignedEvent {
+  createdAt: DateTime!
+}
+
+type UnlabeledEvent {
+  createdAt: DateTime!
+}
+
+type UnlockedEvent {
+  createdAt: DateTime!
+}
+
+type UnmarkedAsDuplicateEvent {
+  createdAt: DateTime!
+}
+
+type UnpinnedEvent {
+  createdAt: DateTime!
+}
+
+type UnsubscribedEvent {
+  createdAt: DateTime!
+}
+
+extend type User {
+  issueComments(after: String, before: String, first: Int, last: Int): IssueCommentConnection!
+  projectsV2(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+  recentProjects(after: String, before: String, first: Int, last: Int): ProjectV2Connection!
+}
+
+type UserBlockedEvent {
+  blockDuration: UserBlockDuration!
+}
+
+type UserContentEdit {
+  createdAt: DateTime!
+  deletedAt: DateTime
+  diff: String
+  editedAt: DateTime!
+  id: ID!
+  updatedAt: DateTime!
+}
+
+type UserContentEditConnection {
+  edges: [UserContentEditEdge]
+  nodes: [UserContentEdit]
+}
+
+type UserContentEditEdge {
+  node: UserContentEdit
+}
+
+union Assignee = Bot | Mannequin | Organization | User
+
+union IssueFieldValue = IssueFieldDateValue | IssueFieldNumberValue | IssueFieldSingleSelectValue | IssueFieldTextValue
+
+union IssueTimelineItem = AssignedEvent | ClosedEvent | Commit | CrossReferencedEvent | DemilestonedEvent | IssueComment | LabeledEvent | LockedEvent | MilestonedEvent | ReferencedEvent | RenamedTitleEvent | ReopenedEvent | SubscribedEvent | TransferredEvent | UnassignedEvent | UnlabeledEvent | UnlockedEvent | UnsubscribedEvent | UserBlockedEvent
+
+union IssueTimelineItems = AddedToProjectEvent | AddedToProjectV2Event | AssignedEvent | BlockedByAddedEvent | BlockedByRemovedEvent | BlockingAddedEvent | BlockingRemovedEvent | ClosedEvent | CommentDeletedEvent | ConnectedEvent | ConvertedFromDraftEvent | ConvertedNoteToIssueEvent | ConvertedToDiscussionEvent | CrossReferencedEvent | DemilestonedEvent | DisconnectedEvent | IssueComment | IssueCommentPinnedEvent | IssueCommentUnpinnedEvent | IssueFieldAddedEvent | IssueFieldChangedEvent | IssueFieldRemovedEvent | IssueTypeAddedEvent | IssueTypeChangedEvent | IssueTypeRemovedEvent | LabeledEvent | LockedEvent | MarkedAsDuplicateEvent | MentionedEvent | MilestonedEvent | MovedColumnsInProjectEvent | ParentIssueAddedEvent | ParentIssueRemovedEvent | PinnedEvent | ProjectV2ItemStatusChangedEvent | ReferencedEvent | RemovedFromProjectEvent | RemovedFromProjectV2Event | RenamedTitleEvent | ReopenedEvent | SubIssueAddedEvent | SubIssueRemovedEvent | SubscribedEvent | TransferredEvent | UnassignedEvent | UnlabeledEvent | UnlockedEvent | UnmarkedAsDuplicateEvent | UnpinnedEvent | UnsubscribedEvent | UserBlockedEvent
+
+union ProjectCardItem = Issue | PullRequest
+
+union ProjectV2FieldConfiguration = ProjectV2Field | ProjectV2IterationField | ProjectV2SingleSelectField
+
+union ProjectV2ItemContent = DraftIssue | Issue | PullRequest
+
+union ProjectV2ItemFieldValue = ProjectV2ItemFieldDateValue | ProjectV2ItemFieldIterationValue | ProjectV2ItemFieldLabelValue | ProjectV2ItemFieldMilestoneValue | ProjectV2ItemFieldNumberValue | ProjectV2ItemFieldPullRequestValue | ProjectV2ItemFieldRepositoryValue | ProjectV2ItemFieldReviewerValue | ProjectV2ItemFieldSingleSelectValue | ProjectV2ItemFieldTextValue | ProjectV2ItemFieldUserValue | ProjectV2ItemIssueFieldValue
+
+union PullRequestTimelineItem = AssignedEvent | BaseRefDeletedEvent | BaseRefForcePushedEvent | ClosedEvent | Commit | CommitCommentThread | CrossReferencedEvent | DemilestonedEvent | DeployedEvent | DeploymentEnvironmentChangedEvent | HeadRefDeletedEvent | HeadRefForcePushedEvent | HeadRefRestoredEvent | IssueComment | LabeledEvent | LockedEvent | MergedEvent | MilestonedEvent | PullRequestReview | PullRequestReviewComment | PullRequestReviewThread | ReferencedEvent | RenamedTitleEvent | ReopenedEvent | ReviewDismissedEvent | ReviewRequestRemovedEvent | ReviewRequestedEvent | SubscribedEvent | UnassignedEvent | UnlabeledEvent | UnlockedEvent | UnsubscribedEvent | UserBlockedEvent
+
+union PullRequestTimelineItems = AddedToMergeQueueEvent | AddedToProjectEvent | AddedToProjectV2Event | AssignedEvent | AutoMergeDisabledEvent | AutoMergeEnabledEvent | AutoRebaseEnabledEvent | AutoSquashEnabledEvent | AutomaticBaseChangeFailedEvent | AutomaticBaseChangeSucceededEvent | BaseRefChangedEvent | BaseRefDeletedEvent | BaseRefForcePushedEvent | BlockedByAddedEvent | BlockedByRemovedEvent | BlockingAddedEvent | BlockingRemovedEvent | ClosedEvent | CommentDeletedEvent | ConnectedEvent | ConvertToDraftEvent | ConvertedFromDraftEvent | ConvertedNoteToIssueEvent | ConvertedToDiscussionEvent | CrossReferencedEvent | DemilestonedEvent | DeployedEvent | DeploymentEnvironmentChangedEvent | DisconnectedEvent | HeadRefDeletedEvent | HeadRefForcePushedEvent | HeadRefRestoredEvent | IssueComment | IssueCommentPinnedEvent | IssueCommentUnpinnedEvent | IssueFieldAddedEvent | IssueFieldChangedEvent | IssueFieldRemovedEvent | IssueTypeAddedEvent | IssueTypeChangedEvent | IssueTypeRemovedEvent | LabeledEvent | LockedEvent | MarkedAsDuplicateEvent | MentionedEvent | MergedEvent | MilestonedEvent | MovedColumnsInProjectEvent | ParentIssueAddedEvent | ParentIssueRemovedEvent | PinnedEvent | ProjectV2ItemStatusChangedEvent | PullRequestCommit | PullRequestCommitCommentThread | PullRequestReview | PullRequestReviewThread | PullRequestRevisionMarker | ReadyForReviewEvent | ReferencedEvent | RemovedFromMergeQueueEvent | RemovedFromProjectEvent | RemovedFromProjectV2Event | RenamedTitleEvent | ReopenedEvent | ReviewDismissedEvent | ReviewRequestRemovedEvent | ReviewRequestedEvent | SubIssueAddedEvent | SubIssueRemovedEvent | SubscribedEvent | TransferredEvent | UnassignedEvent | UnlabeledEvent | UnlockedEvent | UnmarkedAsDuplicateEvent | UnpinnedEvent | UnsubscribedEvent | UserBlockedEvent
+
+union ReferencedSubject = Issue | PullRequest
+
+union SearchResultItem = App | Discussion | Issue | MarketplaceListing | Organization | PullRequest | Repository | User
+
+union SponsorableItem = Organization | User
+
+enum DependencyGraphEcosystem {
+  ACTIONS
+}
+
+enum DiffSide {
+  RIGHT
+}
+
+enum FileViewedState {
+  DISMISSED
+}
+
+enum IssueFieldSingleSelectOptionColor {
+  PURPLE
+}
+
+extend enum IssueOrderField {
+  CREATED_AT
+  UPDATED_AT
+}
+
+extend enum IssueStateReason {
+  DUPLICATE
+}
+
+enum IssueTimelineItemsItemType {
+  ADDED_TO_PROJECT_EVENT
+  ADDED_TO_PROJECT_V2_EVENT
+  ASSIGNED_EVENT
+  BLOCKED_BY_ADDED_EVENT
+  BLOCKED_BY_REMOVED_EVENT
+  BLOCKING_ADDED_EVENT
+  BLOCKING_REMOVED_EVENT
+  CLOSED_EVENT
+  COMMENT_DELETED_EVENT
+  CONNECTED_EVENT
+  CONVERTED_FROM_DRAFT_EVENT
+  CONVERTED_NOTE_TO_ISSUE_EVENT
+  CONVERTED_TO_DISCUSSION_EVENT
+  CROSS_REFERENCED_EVENT
+  DEMILESTONED_EVENT
+  DISCONNECTED_EVENT
+  ISSUE_COMMENT
+  ISSUE_COMMENT_PINNED_EVENT
+  ISSUE_COMMENT_UNPINNED_EVENT
+  ISSUE_FIELD_ADDED_EVENT
+  ISSUE_FIELD_CHANGED_EVENT
+  ISSUE_FIELD_REMOVED_EVENT
+  ISSUE_TYPE_ADDED_EVENT
+  ISSUE_TYPE_CHANGED_EVENT
+  ISSUE_TYPE_REMOVED_EVENT
+  LABELED_EVENT
+  LOCKED_EVENT
+  MARKED_AS_DUPLICATE_EVENT
+  MENTIONED_EVENT
+  MILESTONED_EVENT
+  MOVED_COLUMNS_IN_PROJECT_EVENT
+  PARENT_ISSUE_ADDED_EVENT
+  PARENT_ISSUE_REMOVED_EVENT
+  PINNED_EVENT
+  PROJECT_V2_ITEM_STATUS_CHANGED_EVENT
+  REFERENCED_EVENT
+  REMOVED_FROM_PROJECT_EVENT
+  REMOVED_FROM_PROJECT_V2_EVENT
+  RENAMED_TITLE_EVENT
+  REOPENED_EVENT
+  SUBSCRIBED_EVENT
+  SUB_ISSUE_ADDED_EVENT
+  SUB_ISSUE_REMOVED_EVENT
+  TRANSFERRED_EVENT
+  UNASSIGNED_EVENT
+  UNLABELED_EVENT
+  UNLOCKED_EVENT
+  UNMARKED_AS_DUPLICATE_EVENT
+  UNPINNED_EVENT
+  UNSUBSCRIBED_EVENT
+  USER_BLOCKED_EVENT
+}
+
+enum MergeQueueEntryState {
+  QUEUED
+}
+
+extend enum MergeStateStatus {
+  HAS_HOOKS
+}
+
+enum MilestoneState {
+  OPEN
+}
+
+extend enum OrderDirection {
+  ASC
+}
+
+enum PatchStatus {
+  ADDED
+}
+
+extend enum PinnableItemType {
+  ISSUE
+}
+
+enum ProjectCardState {
+  CONTENT_ONLY
+}
+
+enum ProjectV2ItemType {
+  DRAFT_ISSUE
+  ISSUE
+  PULL_REQUEST
+}
+
+enum ProjectV2SingleSelectFieldOptionColor {
+  PURPLE
+}
+
+extend enum PullRequestMergeMethod {
+  REBASE
+}
+
+enum PullRequestTimelineItemsItemType {
+  ADDED_TO_MERGE_QUEUE_EVENT
+  ADDED_TO_PROJECT_EVENT
+  ADDED_TO_PROJECT_V2_EVENT
+  ASSIGNED_EVENT
+  AUTOMATIC_BASE_CHANGE_FAILED_EVENT
+  AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT
+  AUTO_MERGE_DISABLED_EVENT
+  AUTO_MERGE_ENABLED_EVENT
+  AUTO_REBASE_ENABLED_EVENT
+  AUTO_SQUASH_ENABLED_EVENT
+  BASE_REF_CHANGED_EVENT
+  BASE_REF_DELETED_EVENT
+  BASE_REF_FORCE_PUSHED_EVENT
+  BLOCKED_BY_ADDED_EVENT
+  BLOCKED_BY_REMOVED_EVENT
+  BLOCKING_ADDED_EVENT
+  BLOCKING_REMOVED_EVENT
+  CLOSED_EVENT
+  COMMENT_DELETED_EVENT
+  CONNECTED_EVENT
+  CONVERTED_FROM_DRAFT_EVENT
+  CONVERTED_NOTE_TO_ISSUE_EVENT
+  CONVERTED_TO_DISCUSSION_EVENT
+  CONVERT_TO_DRAFT_EVENT
+  CROSS_REFERENCED_EVENT
+  DEMILESTONED_EVENT
+  DEPLOYED_EVENT
+  DEPLOYMENT_ENVIRONMENT_CHANGED_EVENT
+  DISCONNECTED_EVENT
+  HEAD_REF_DELETED_EVENT
+  HEAD_REF_FORCE_PUSHED_EVENT
+  HEAD_REF_RESTORED_EVENT
+  ISSUE_COMMENT
+  ISSUE_COMMENT_PINNED_EVENT
+  ISSUE_COMMENT_UNPINNED_EVENT
+  ISSUE_FIELD_ADDED_EVENT
+  ISSUE_FIELD_CHANGED_EVENT
+  ISSUE_FIELD_REMOVED_EVENT
+  ISSUE_TYPE_ADDED_EVENT
+  ISSUE_TYPE_CHANGED_EVENT
+  ISSUE_TYPE_REMOVED_EVENT
+  LABELED_EVENT
+  LOCKED_EVENT
+  MARKED_AS_DUPLICATE_EVENT
+  MENTIONED_EVENT
+  MERGED_EVENT
+  MILESTONED_EVENT
+  MOVED_COLUMNS_IN_PROJECT_EVENT
+  PARENT_ISSUE_ADDED_EVENT
+  PARENT_ISSUE_REMOVED_EVENT
+  PINNED_EVENT
+  PROJECT_V2_ITEM_STATUS_CHANGED_EVENT
+  PULL_REQUEST_COMMIT
+  PULL_REQUEST_COMMIT_COMMENT_THREAD
+  PULL_REQUEST_REVIEW
+  PULL_REQUEST_REVIEW_THREAD
+  PULL_REQUEST_REVISION_MARKER
+  READY_FOR_REVIEW_EVENT
+  REFERENCED_EVENT
+  REMOVED_FROM_MERGE_QUEUE_EVENT
+  REMOVED_FROM_PROJECT_EVENT
+  REMOVED_FROM_PROJECT_V2_EVENT
+  RENAMED_TITLE_EVENT
+  REOPENED_EVENT
+  REVIEW_DISMISSED_EVENT
+  REVIEW_REQUESTED_EVENT
+  REVIEW_REQUEST_REMOVED_EVENT
+  SUBSCRIBED_EVENT
+  SUB_ISSUE_ADDED_EVENT
+  SUB_ISSUE_REMOVED_EVENT
+  TRANSFERRED_EVENT
+  UNASSIGNED_EVENT
+  UNLABELED_EVENT
+  UNLOCKED_EVENT
+  UNMARKED_AS_DUPLICATE_EVENT
+  UNPINNED_EVENT
+  UNSUBSCRIBED_EVENT
+  USER_BLOCKED_EVENT
+}
+
+extend enum ReactionContent {
+  THUMBS_UP
+}
+
+enum SearchType {
+  DISCUSSION
+}
+
+extend enum ThreadSubscriptionState {
+  SUBSCRIBED_TO_THREAD_EVENTS
+}
+
+enum UserBlockDuration {
+  ONE_WEEK
+}
+
+extend enum UserViewType {
+  PRIVATE
+}

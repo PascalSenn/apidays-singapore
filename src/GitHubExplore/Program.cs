@@ -59,7 +59,16 @@ if (openAiKey is not null)
         openAiKey,
         _ => new InMemoryVectorStore(),
         model: "text-embedding-3-small",
-        dimensions: 1536);
+        dimensions: 1536,
+        configure: o =>
+        {
+            // GitHub's schema is ~15k chunks once the compaction element axis is
+            // included; the default 60s warmup can't embed that cold against an
+            // in-memory (non-persistent) store. Give it ample headroom and more
+            // concurrency so the snapshot actually publishes.
+            o.WarmupTimeout = TimeSpan.FromMinutes(10);
+            o.MaxConcurrency = 8;
+        });
 }
 
 var app = builder.Build();

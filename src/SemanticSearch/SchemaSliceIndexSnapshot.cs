@@ -27,6 +27,7 @@ internal sealed class SchemaSliceIndexSnapshot : IDisposable
         IReadOnlyDictionary<string, string?> fieldDescriptions,
         IReadOnlyDictionary<string, ReadOnlyMemory<float>> coordinateEmbeddings,
         IReadOnlyDictionary<string, ReadOnlyMemory<float>> typeEmbeddings,
+        IReadOnlyDictionary<string, ReadOnlyMemory<float>> elementEmbeddings,
         SchemaSliceOptions frozenOptions)
     {
         Fingerprint = fingerprint;
@@ -47,6 +48,7 @@ internal sealed class SchemaSliceIndexSnapshot : IDisposable
         TypeDescriptions = typeDescriptions;
         FieldDescriptions = fieldDescriptions;
         CoordinateEmbeddings = coordinateEmbeddings;
+        ElementEmbeddings = elementEmbeddings;
         FrozenOptions = frozenOptions;
 
         var objectLike = new HashSet<string>(StringComparer.Ordinal);
@@ -117,6 +119,14 @@ internal sealed class SchemaSliceIndexSnapshot : IDisposable
     public IReadOnlyDictionary<string, string?> TypeDescriptions { get; }
     public IReadOnlyDictionary<string, string?> FieldDescriptions { get; }
     public IReadOnlyDictionary<string, ReadOnlyMemory<float>> CoordinateEmbeddings { get; }
+
+    /// <summary>
+    /// Per-sub-element embeddings (arguments, input fields, enum values) keyed by
+    /// <c>arg:Parent.field(argName)</c> / <c>in:InputType.field</c> /
+    /// <c>enum:EnumType.VALUE</c>. Drives cosine-aware render compaction.
+    /// </summary>
+    public IReadOnlyDictionary<string, ReadOnlyMemory<float>> ElementEmbeddings { get; }
+
     public IReadOnlySet<string> KnownObjectLikeTypes { get; }
     public TypeIndex TypeIndex { get; }
     public Bm25Index Bm25 { get; }
@@ -197,6 +207,39 @@ internal sealed class SchemaSliceIndexSnapshot : IDisposable
             fanOut[edge.Parent] = fanOut.GetValueOrDefault(edge.Parent) + 1;
         }
         return fanOut;
+    }
+
+    /// <summary>
+    /// Cosine relevance of a sub-element to the query, or <c>-1</c> when the
+    /// element has no embedding (treated as irrelevant by the renderer).
+    /// </summary>
+    public float ElementRelevance(ReadOnlyMemory<float> queryVector, string elementKey)
+    {
+        if (!ElementEmbeddings.TryGetValue(elementKey, out var vec))
+        {
+            return -1f;
+        }
+
+        var a = queryVector.Span;
+        var b = vec.Span;
+        if (a.Length != b.Length)
+        {
+            var n = Math.Min(a.Length, b.Length);
+            a = a[..n];
+            b = b[..n];
+        }
+        float dot = 0, na = 0, nb = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            dot += a[i] * b[i];
+            na += a[i] * a[i];
+            nb += b[i] * b[i];
+        }
+        if (na == 0 || nb == 0)
+        {
+            return -1f;
+        }
+        return dot / (MathF.Sqrt(na) * MathF.Sqrt(nb));
     }
 
     public void Dispose() { }

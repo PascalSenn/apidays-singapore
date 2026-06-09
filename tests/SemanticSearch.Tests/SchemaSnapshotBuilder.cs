@@ -132,6 +132,43 @@ internal static class SchemaSnapshotBuilder
             }
         }
 
+        // Approximate each type's embedding as the mean of its field vectors so
+        // the type-cosine RRF channel, the parent-cos blend, and the relevance-
+        // gated merge are actually exercised (production embeds Type chunks
+        // directly; the mean is a no-extra-call stand-in for tests).
+        var typeEmbeddings = new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal);
+        foreach (var (typeName, coords) in typeToFields)
+        {
+            float[]? sum = null;
+            var count = 0;
+            foreach (var coord in coords)
+            {
+                if (!coordinateEmbeddings.TryGetValue(coord, out var vec))
+                {
+                    continue;
+                }
+                var span = vec.Span;
+                sum ??= new float[span.Length];
+                if (sum.Length != span.Length)
+                {
+                    continue;
+                }
+                for (var k = 0; k < span.Length; k++)
+                {
+                    sum[k] += span[k];
+                }
+                count++;
+            }
+            if (sum is not null && count > 0)
+            {
+                for (var k = 0; k < sum.Length; k++)
+                {
+                    sum[k] /= count;
+                }
+                typeEmbeddings[typeName] = sum;
+            }
+        }
+
         var rootTypeNames = new HashSet<string>(StringComparer.Ordinal) { queryRoot };
         if (mutationRoot is not null)
         {
@@ -188,7 +225,8 @@ internal static class SchemaSnapshotBuilder
             typeDescriptions: typeDescriptions,
             fieldDescriptions: fieldDescriptions,
             coordinateEmbeddings: coordinateEmbeddings,
-            typeEmbeddings: new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal),
+            typeEmbeddings: typeEmbeddings,
+            elementEmbeddings: new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal),
             frozenOptions: new SchemaSliceOptions());
     }
 

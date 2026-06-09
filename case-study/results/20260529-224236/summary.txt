@@ -1,0 +1,79 @@
+Metric                  graphql-file    graphql-full  graphql-search   graphql-skill         graphql       rest-full    rest-minimal            rest
+----------------------------------------------------------------------------------------------------------------------------------------------------
+New input tok                     58             250              26              42              18             162              42              74
+Cache write tok                3,330          11,616           4,495          10,116           3,239          12,191           3,793          18,436
+Cache read tok                20,166         222,547           8,312          29,050           4,804         141,550          13,815         104,042
+Total input tok               23,554         234,413          12,833          39,208           8,061         153,903          17,650         122,552
+Output tok                     1,819           5,832           1,322           2,307             634           3,528           1,523           2,137
+TOTAL tok                     25,373         240,245          14,155          41,515           8,695         157,431          19,173         124,689
+Cost                         $0.0467         $0.1992         $0.0404         $0.0827         $0.0255         $0.1423         $0.0425         $0.1333
+Turns                              7              31               3               5               2              20               5               9
+Duration                       33.1s          119.5s           25.6s           50.9s           13.5s           86.0s           30.4s           45.3s
+
+Baseline: rest-full
+  graphql-file: +83.9% tokens, +67.2% cost, 6.2x ratio
+  graphql-full: -52.6% tokens, -40.1% cost, 0.7x ratio
+  graphql-search: +91.0% tokens, +71.6% cost, 11.1x ratio
+  graphql-skill: +73.6% tokens, +41.9% cost, 3.8x ratio
+  graphql: +94.5% tokens, +82.1% cost, 18.1x ratio
+  rest-minimal: +87.8% tokens, +70.2% cost, 8.2x ratio
+  rest: +20.8% tokens, +6.3% cost, 1.3x ratio
+
+============================================================
+ANSWERS
+============================================================
+
+--- graphql-file ---
+Based on current conditions in Bedok:
+
+**Safety for outdoors:** Generally safe with some caution needed. The dengue risk level is **LOW**, but there's one active dengue cluster nearby (Bedok North Roa
+
+--- graphql-full ---
+Based on current conditions in Bedok:
+
+## Outdoor Safety Assessment:
+**Not ideal for extended outdoor activities** - here's why:
+
+- **Air Quality**: Good (PSI: 48, PM2.5: 10 μg/m³, hazard level "GOOD"
+
+--- graphql-search ---
+Based on current conditions:
+
+**Outdoor Safety:** **Not safe** to go outdoors in Bedok right now. While air quality is good (PSI 48), outdoor activity is flagged as unsafe due to very high UV levels (
+
+--- graphql-skill ---
+Based on the current data for Bedok:
+
+## Outdoor Safety: 🚫 **Not recommended right now**
+- Air quality shows mixed signals - PSI is good (48), but outdoor activities are flagged as unsafe
+- Light show
+
+--- graphql ---
+**No, it's not currently safe to go outdoors in Bedok.** Despite the air quality hazard level being "GOOD", outdoor activities are not recommended due to PM2.5 pollution levels.
+
+**There are 2 taxis a
+
+--- rest-full ---
+Based on current conditions in Singapore:
+
+**Outdoor Safety in Bedok:** **Moderately safe** - There are currently **light showers** in Bedok, so you'll want an umbrella or light rain jacket. The air q
+
+--- rest-minimal ---
+**It's NOT safe to go outdoors in Bedok right now.**
+
+- ✓ **Air Quality (PSI):** 48 (Good) - Safe
+- ✗ **UV Index:** 9 (Very High) - Unsafe 
+
+The UV index of 9 exceeds the safety threshold of 8, making
+
+--- rest ---
+Based on current data from Singapore's APIs, here's the situation in Bedok:
+
+**Safety Status:**
+- **Weather**: Light showers currently - manageable for outdoor activities with proper covering
+- **Air 
+
+FAILED:
+  graphql-full-embedded: no result file
+  graphql-mcp: no result file
+  rest-full-embedded: no result file

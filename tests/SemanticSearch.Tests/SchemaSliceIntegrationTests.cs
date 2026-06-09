@@ -102,6 +102,42 @@ public class SchemaSliceIntegrationTests
     }
 
     [SkippableFact]
+    public async Task PureKnn_Should_ProduceTightSlice_When_QueryIsFocused()
+    {
+        // Regression guard for the coordinate-driven renderer + scalar-anchor
+        // closure fix, exercised via the pure-kNN baseline at small K.
+        const string query = "show me dengue clusters";
+        var (snapshot, embedding) = await TryBuildSliceContextAsync("singapore.graphqls", query);
+        Skip.If(snapshot is null || embedding is null, SkipMessage);
+
+        var selection = PureKnnSliceStrategy.Run(snapshot!, embedding!.Value, new KnnSliceConfig { K = 8 });
+        var rewriter = new SchemaSliceRewriter(
+            selection.SelectedCoordinates,
+            snapshot!.QueryRoot,
+            snapshot.MutationRoot,
+            snapshot.SubscriptionRoot);
+        var sdl = rewriter.Rewrite(snapshot.ParsedDocument.Value).ToString(true);
+
+        // The slice must be a small fraction of the 27-type schema — the renderer
+        // must render only selected coordinates, not transitively pull in every
+        // type reachable from the root.
+        var typeCount = System.Text.RegularExpressions.Regex
+            .Matches(sdl, @"(?m)^(type|input|enum|interface|union|scalar)\s")
+            .Count;
+        Assert.InRange(typeCount, 1, 10);
+
+        // The relevant domain is present...
+        Assert.Contains("type DengueCluster", sdl, StringComparison.Ordinal);
+        // ...and entirely unrelated domains do not bleed in (the closure must not
+        // anchor on scalar return types and drag in every Int/String field).
+        Assert.DoesNotContain("type TrafficCamera", sdl, StringComparison.Ordinal);
+        Assert.DoesNotContain("type HawkerCentre", sdl, StringComparison.Ordinal);
+        Assert.DoesNotContain("type School", sdl, StringComparison.Ordinal);
+        Assert.DoesNotContain("type Clinic", sdl, StringComparison.Ordinal);
+        Assert.DoesNotContain("totalPopulation", sdl, StringComparison.Ordinal);
+    }
+
+    [SkippableFact]
     public async Task SliceAsync_Should_IncludeBothSchoolsAndCarparks_When_QueryHasMultipleEntities()
     {
         const string query = "show me the closest school and the closest car park near Singapore";

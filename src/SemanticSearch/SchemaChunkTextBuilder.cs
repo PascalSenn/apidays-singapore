@@ -110,6 +110,31 @@ internal static class SchemaChunkTextBuilder
         return sb.ToString();
     }
 
+    // ---- Sub-element embedding texts (cosine-aware render compaction) ----
+    // GraphQL coordinate WITH type, prefixed by an optional triple-quoted
+    // description. These are the relevance axis for enum/input-object arguments,
+    // optional input fields, and enum values (§7 enum-value propagation).
+
+    public static string BuildArgumentElementText(
+        string parentName,
+        string fieldName,
+        IInputValueDefinition arg)
+        => DescriptionPrefix(arg.Description)
+            + $"{parentName}.{fieldName}({arg.Name}: {arg.Type.Print()})";
+
+    public static string BuildInputFieldElementText(IInputValueDefinition field)
+        => DescriptionPrefix(field.Description)
+            + $"{field.Coordinate}: {field.Type.Print()}";
+
+    public static string BuildEnumValueElementText(string enumName, string valueName, string? description)
+        => DescriptionPrefix(description) + $"{enumName}.{valueName}";
+
+    private static string DescriptionPrefix(string? description)
+    {
+        var trimmed = TruncateAtWordBoundary(description, DescriptionMaxChars);
+        return trimmed is null ? string.Empty : $"\"\"\"{trimmed}\"\"\"";
+    }
+
     public static string ComputeTextHash(string text)
     {
         var bytes = XxHash64.Hash(Encoding.UTF8.GetBytes(text));

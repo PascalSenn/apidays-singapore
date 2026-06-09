@@ -21,7 +21,12 @@ internal readonly record struct SliceChunkDocument(
 
 internal static class SchemaSliceChunker
 {
-    public static SchemaSliceChunkResult Build(ISchemaDefinition schema)
+    /// <param name="includeElements">
+    /// Emit the sub-element axis (argument / input-field / enum-value chunks) used
+    /// by cosine-aware render compaction. Skipped when compaction is disabled so
+    /// the warmup does not pay to embed elements nothing will read.
+    /// </param>
+    public static SchemaSliceChunkResult Build(ISchemaDefinition schema, bool includeElements = true)
     {
         var documents = new List<SliceChunkDocument>();
         var coordinateToParent = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -62,7 +67,8 @@ internal static class SchemaSliceChunker
                         typeToFields,
                         reverseMap,
                         edges,
-                        fieldDescriptions);
+                        fieldDescriptions,
+                        includeElements);
                     break;
 
                 case IInputObjectTypeDefinition inputType:
@@ -71,10 +77,11 @@ internal static class SchemaSliceChunker
                         documents,
                         coordinateToParent,
                         typeToFields,
-                        fieldDescriptions);
+                        fieldDescriptions,
+                        includeElements);
                     break;
 
-                case IEnumTypeDefinition enumType:
+                case IEnumTypeDefinition enumType when includeElements:
                     EmitEnumValueChunks(enumType, documents);
                     break;
             }
@@ -99,7 +106,8 @@ internal static class SchemaSliceChunker
         Dictionary<string, HashSet<string>> typeToFields,
         Dictionary<string, List<SchemaCoordinate>> reverseMap,
         Dictionary<string, EdgeMetadata> edges,
-        Dictionary<string, string?> fieldDescriptions)
+        Dictionary<string, string?> fieldDescriptions,
+        bool includeElements)
     {
         var parentName = complexType.Name;
         var isRootChild = rootTypeNames.Contains(parentName);
@@ -124,6 +132,20 @@ internal static class SchemaSliceChunker
                 parentName,
                 isRootChild,
                 fieldText));
+
+            // Element axis: one embedding per argument (key arg:Parent.field(argName)).
+            if (includeElements)
+            {
+                foreach (var arg in field.Arguments)
+                {
+                    documents.Add(new SliceChunkDocument(
+                        "Element",
+                        $"arg:{parentName}.{field.Name}({arg.Name})",
+                        parentName,
+                        isRootChild,
+                        SchemaChunkTextBuilder.BuildArgumentElementText(parentName, field.Name, arg)));
+                }
+            }
 
             coordinateToParent[coordStr] = parentName;
             typeToFields[parentName].Add(coordStr);
@@ -165,7 +187,8 @@ internal static class SchemaSliceChunker
         List<SliceChunkDocument> documents,
         Dictionary<string, string> coordinateToParent,
         Dictionary<string, HashSet<string>> typeToFields,
-        Dictionary<string, string?> fieldDescriptions)
+        Dictionary<string, string?> fieldDescriptions,
+        bool includeElements)
     {
         var parentName = inputType.Name;
 
@@ -188,6 +211,17 @@ internal static class SchemaSliceChunker
             coordinateToParent[coordStr] = parentName;
             typeToFields[parentName].Add(coordStr);
             fieldDescriptions[coordStr] = text;
+
+            // Element axis: one embedding per input field (key in:InputType.field).
+            if (includeElements)
+            {
+                documents.Add(new SliceChunkDocument(
+                    "Element",
+                    $"in:{coordStr}",
+                    parentName,
+                    false,
+                    SchemaChunkTextBuilder.BuildInputFieldElementText(field)));
+            }
         }
     }
 
@@ -195,21 +229,16 @@ internal static class SchemaSliceChunker
         IEnumTypeDefinition enumType,
         List<SliceChunkDocument> documents)
     {
+        // Element axis: one embedding per enum value (key enum:EnumType.VALUE).
         foreach (var value in enumType.Values)
         {
-            if (string.IsNullOrWhiteSpace(value.Description))
-            {
-                continue;
-            }
-
-            var coord = $"{enumType.Name}.{value.Name}";
-            var text = $"{value.Name} — {value.Description}";
             documents.Add(new SliceChunkDocument(
-                "EnumValue",
-                coord,
+                "Element",
+                $"enum:{enumType.Name}.{value.Name}",
                 enumType.Name,
                 false,
-                text));
+                SchemaChunkTextBuilder.BuildEnumValueElementText(
+                    enumType.Name, value.Name, value.Description)));
         }
     }
 

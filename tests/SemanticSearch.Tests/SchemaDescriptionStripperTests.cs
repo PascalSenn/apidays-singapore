@@ -84,4 +84,61 @@ public class SchemaDescriptionStripperTests
 
         Assert.Equal(once.ToString(true), twice.ToString(true));
     }
+
+    [Fact]
+    public void Strip_Should_PruneDirectives_UsagesAndDefinitions()
+    {
+        const string sdl = """
+            directive @auth(role: String!) on FIELD_DEFINITION | OBJECT
+            directive @tag(name: String!) repeatable on FIELD_DEFINITION
+
+            type Query @auth(role: "admin") {
+                user(id: ID! @tag(name: "key")): User @deprecated(reason: "use viewer")
+                viewer: User
+            }
+
+            type User {
+                name: String! @tag(name: "pii")
+            }
+
+            enum Role {
+                ADMIN @deprecated
+                MEMBER
+            }
+            """;
+
+        var stripped = SchemaDescriptionStripper.Strip(Utf8GraphQLParser.Parse(sdl)).ToString(true);
+
+        // No directive usages and no directive definitions survive.
+        Assert.DoesNotContain("@", stripped);
+        Assert.DoesNotContain("directive ", stripped);
+
+        // The structure is otherwise intact and still parses.
+        Assert.Contains("type Query", stripped);
+        Assert.Contains("user(id: ID!): User", stripped);
+        Assert.Contains("name: String!", stripped);
+        Assert.Contains("ADMIN", stripped);
+        Assert.NotNull(Utf8GraphQLParser.Parse(stripped));
+    }
+
+    [Fact]
+    public void Strip_Should_PruneDirectives_EvenWhenDescriptionsKept()
+    {
+        const string sdl = """
+            "The root."
+            type Query @auth {
+                "a field" ping: String @deprecated
+            }
+            directive @auth on OBJECT
+            """;
+
+        var stripped = SchemaDescriptionStripper
+            .Strip(Utf8GraphQLParser.Parse(sdl), stripDescriptions: false)
+            .ToString(true);
+
+        Assert.DoesNotContain("@", stripped);          // directives gone
+        Assert.DoesNotContain("directive ", stripped);
+        Assert.Contains("The root.", stripped);         // descriptions kept
+        Assert.Contains("a field", stripped);
+    }
 }

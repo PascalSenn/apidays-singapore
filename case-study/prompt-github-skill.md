@@ -53,4 +53,4 @@ When an arg has `type: { name: null, kind: "NON_NULL" }`, look at `ofType` for t
 - Schema discovery goes to the proxy at :5120; data queries go to GitHub via `gh api graphql`
 - Minimize round trips: do as much as possible per turn
 
-Question: What is the latest release of `chillicream/graphql-platform`, and how many open issues does the repo currently have? Give a concise answer.
+Question: For `chillicream/graphql-platform`, give a concise, structured answer covering: (1) the latest release — its tag and publish date; (2) among issues opened in the last 90 days that are still open, the three with the most reactions, each with its author and reaction count; (3) for the single most-reacted of those issues, whether it is cross-referenced by any open pull request (and if so, which PR numbers); and (4) the repo's current open-issue count versus its open-pull-request count. Work it across turns: discover only what each part needs, reuse the schema you've already pulled, and fetch the schema diff for the new parts rather than re-reading the whole slice.

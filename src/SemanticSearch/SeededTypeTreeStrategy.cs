@@ -1,65 +1,27 @@
 namespace HotChocolate.SemanticSearch;
 
 /// <summary>
-/// Configuration for <see cref="SeededTypeTreeStrategy"/> — the
-/// per-type-variant + relevance-gated merge + parent-cos blend approach.
-/// Defaults follow the production spec (ptv-merge-blend30).
+/// Numeric tunables for <see cref="SeededTypeTreeStrategy"/>. No modes — a single
+/// code path, configured purely by cosine thresholds and budgets.
 /// </summary>
 internal sealed class SeededTypeTreeConfig
 {
-    // ---- Type retrieval ----
-    public int TypesTopK { get; init; } = 15;
-    public float MinTypeScore { get; init; } = 0f;
-
-    // ---- Per-variant picker ----
-    public int PerVariantBudget { get; init; } = 800;
-    public float EfficiencyThreshold { get; init; } = 0.02f;
-    public int MaxExpandedTypes { get; init; } = 40;
-
-    // ---- Field scoring ----
-    public float CosWeight { get; init; } = 1.0f;
-    public float LexWeight { get; init; } = 5.0f;
-    public ParentCosMode ParentCosMode { get; init; } = ParentCosMode.Blend;
-    public float ParentCosBlend { get; init; } = 0.30f;
-    public float ParentCosFloor { get; init; } = 1.0f;       // legacy floor-mode coefficient
-    public bool UnwrapConnections { get; init; } = true;
-
-    // ---- Variant aggregation ----
-    public VariantScoreMode VariantScoreMode { get; init; } = VariantScoreMode.Sum;
-
-    // ---- Merge gates ----
-    public float RelevanceFloor { get; init; } = 0.75f;
-    public float MaxOverlap { get; init; } = 0.80f;
+    public int TypesTopK { get; init; } = 15;             // types retrieved before the kneedle cut
+    public float KneedleSensitivity { get; init; } = 0.05f;
+    public int PerVariantBudget { get; init; } = 800;     // greedy expansion budget per anchor
+    public float EfficiencyThreshold { get; init; } = 0.04f;
+    public int MaxExpandedTypes { get; init; } = 40;      // cap on types expanded per variant
+    public float PoolEntryTypeCosFloor { get; init; } = 0.25f; // don't expand into types below this typeCos
+    public float CosWeight { get; init; } = 4.0f;
+    public float LexWeight { get; init; } = 1.5f;
+    public float ParentCosBlend { get; init; } = 0.30f;   // how much a field inherits its parent's cosine
+    public int VariantTopK { get; init; } = 20;           // top-K effCos² summed in variant scoring
+    public float RelevanceFloor { get; init; } = 0.75f;   // merge iff typeCos >= floor * winnerTypeCos
     public int MergeMaxVariants { get; init; } = 10;
-
-    // ---- Paths-to-root ----
-    public PathsToRootConfig PathsToRoot { get; init; } = new();
-}
-
-internal sealed class PathsToRootConfig
-{
-    public bool Enabled { get; init; } = true;
-    public int MaxPathsPerType { get; init; } = 5;
-    public int MaxDepth { get; init; } = 6;
-    public bool IncludeMutationPaths { get; init; } = false;
-    public bool ExpandConnectionWrappers { get; init; } = true;
-}
-
-internal enum ParentCosMode
-{
-    /// <summary>effCos = max(fieldCos, alpha * parentCos). Legacy behavior — flattens.</summary>
-    Floor,
-    /// <summary>effCos = alpha * parentCos + (1 - alpha) * fieldCos. Production default.</summary>
-    Blend,
-    /// <summary>effCos = (fieldCos &lt; 0.3) ? max(fieldCos, alpha * parentCos) : fieldCos.</summary>
-    Rescue,
-}
-
-internal enum VariantScoreMode
-{
-    Sum,
-    MeanXLogN,
-    AnchorRrf,
+    public int RootFamilyDepth { get; init; } = 1;        // hops a root field's family unwraps
+    public int PathsMaxPerType { get; init; } = 5;
+    public int PathsMaxDepth { get; init; } = 6;
+    public float ColdPruneTau { get; init; } = 0.20f;     // 0 = off; drop cold object branches (leaves kept)
 }
 
 internal sealed record SeededTypeTreeResult(
@@ -78,33 +40,21 @@ internal sealed class SliceDiagnostics
 internal sealed class VariantDiag
 {
     public string Anchor { get; set; } = string.Empty;
-    public float AnchorRrfScore { get; set; }
     public float AnchorTypeCos { get; set; }
     public float Score { get; set; }
     public int NumPicked { get; set; }
-    public float UsedTokens { get; set; }
     public int CoordCount { get; set; }
     public string MergeDecision { get; set; } = string.Empty;
-    // "winner" | "merged" | "skip:gateA-typecos" | "skip:gateB-overlap" | "skip:cap" | "skip:pickless"
-    public float JaccardWithMerged { get; set; }
-    public List<PickRecord> Picks { get; } = [];
-    public int PathClosureAdded { get; set; }
 }
 
-internal readonly record struct PickRecord(
-    string Coord,
-    float Score,
-    float Cost,
-    float Efficiency,
-    string Decision); // "picked" | "skip:threshold" | "skip:budget" | future use
-
 /// <summary>
-/// Per-type-variant + relevance-gated merge + parent-cos blend strategy.
-/// One variant per retrieved candidate type. Each variant builds an
-/// independent slice via greedy pool-expand on its own budget, scored by
-/// sum of effCos² over picks. Variants are merged in score order if they
-/// pass two gates: (A) anchor relevance vs. winner, (B) jaccard novelty
-/// vs. accumulated merged set.
+/// Consolidated single-path schema slicer. Retrieves the types best matching the
+/// query (typeCos = max field cosine — no separate type embeddings), builds one
+/// budgeted greedy field-expansion per anchor, merges the relevant ones, then
+/// adds the structure that makes the result a usable rooted schema (paths-to-root,
+/// connection traversal, root-collection entries) and prunes cold object branches.
+/// The lexical signal is computed in-strategy over field names; the legacy
+/// TypeIndex / BM25 / trigram indexes are not consulted.
 /// </summary>
 internal static class SeededTypeTreeStrategy
 {
@@ -113,422 +63,777 @@ internal static class SeededTypeTreeStrategy
         string query,
         ReadOnlyMemory<float> queryEmbedding,
         SeededTypeTreeConfig config)
+        => Run(snapshot, [query], [queryEmbedding], config);
+
+    /// <summary>
+    /// Max-signal merge for several queries: a single coherent expansion in which
+    /// every field's cosine is the <em>max</em> over the query vectors (and the
+    /// lexical signal spans all query texts). The shared structural breadth
+    /// (paths-to-root, connection spine, root entries) is paid once rather than per
+    /// query, so the marginal cost of an extra query is small while the stronger
+    /// of the cosines still drives retrieval, scoring, and the cold-prune.
+    /// </summary>
+    public static SeededTypeTreeResult Run(
+        SchemaSliceIndexSnapshot snapshot,
+        IReadOnlyList<string> queries,
+        IReadOnlyList<ReadOnlyMemory<float>> queryEmbeddings,
+        SeededTypeTreeConfig config)
     {
         var diagnostics = new SliceDiagnostics { BudgetLimit = config.PerVariantBudget };
 
-        // ---- Lex-rank precompute (shared across all variants) ----
-        var bmHits = snapshot.Bm25.Search(query, topK: 200);
-        var triHits = snapshot.Trigram.Search(query, topK: 200);
-        var bm25Rank = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < bmHits.Count; i++)
+        // fieldsByType from the edge graph; a type is "object-like" if it has fields.
+        var fieldsByType = new Dictionary<string, List<EdgeMetadata>>(StringComparer.Ordinal);
+        foreach (var edge in snapshot.Edges.Values)
         {
-            bm25Rank[bmHits[i].Key] = i + 1;
-        }
-        var triRank = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < triHits.Count; i++)
-        {
-            triRank[triHits[i].Key] = i + 1;
+            if (!fieldsByType.TryGetValue(edge.Parent, out var list))
+            {
+                list = [];
+                fieldsByType[edge.Parent] = list;
+            }
+            list.Add(edge);
         }
 
-        float LexBonus(string coord)
+        var cosCache = new Dictionary<string, float>(StringComparer.Ordinal);
+        float Cos(string coord)
         {
-            var br = bm25Rank.GetValueOrDefault(coord, 0);
-            var tr = triRank.GetValueOrDefault(coord, 0);
-            var fromBm25 = br > 0 ? 1f / MathF.Log2(2 + br) : 0f;
-            var fromTri = tr > 0 ? 1f / MathF.Log2(2 + tr) : 0f;
-            return MathF.Max(fromBm25, fromTri);
-        }
-
-        // ---- Cosine caches (shared) ----
-        var fieldCosCache = new Dictionary<string, float>(StringComparer.Ordinal);
-        float FieldCos(string coord)
-        {
-            if (fieldCosCache.TryGetValue(coord, out var v))
+            if (cosCache.TryGetValue(coord, out var v))
             {
                 return v;
             }
-            if (!snapshot.CoordinateEmbeddings.TryGetValue(coord, out var vec))
+            var sim = 0f;
+            if (snapshot.CoordinateEmbeddings.TryGetValue(coord, out var vec))
             {
-                fieldCosCache[coord] = 0f;
-                return 0f;
+                var max = float.NegativeInfinity;
+                foreach (var qe in queryEmbeddings)
+                {
+                    var s = CosineSim(qe.Span, vec.Span);
+                    if (s > max)
+                    {
+                        max = s;
+                    }
+                }
+                sim = max;
             }
-            var sim = CosineSim(queryEmbedding.Span, vec.Span);
-            fieldCosCache[coord] = sim;
+            cosCache[coord] = sim;
             return sim;
         }
 
         var typeCosCache = new Dictionary<string, float>(StringComparer.Ordinal);
-        float TypeCos(string typeName)
+        float TypeCos(string type)
         {
-            if (typeCosCache.TryGetValue(typeName, out var v))
+            if (typeCosCache.TryGetValue(type, out var v))
             {
                 return v;
             }
-            if (!snapshot.TypeIndex.TypeEmbeddings.TryGetValue(typeName, out var vec))
+            var max = 0f;
+            if (fieldsByType.TryGetValue(type, out var fields))
             {
-                typeCosCache[typeName] = 0f;
-                return 0f;
+                foreach (var f in fields)
+                {
+                    var c = Cos(f.Coordinate);
+                    if (c > max)
+                    {
+                        max = c;
+                    }
+                }
             }
-            var sim = CosineSim(queryEmbedding.Span, vec.Span);
-            typeCosCache[typeName] = sim;
-            return sim;
+            typeCosCache[type] = max;
+            return max;
         }
 
-        float EffCos(string coord)
+        var lexBonus = BuildLexBonus(snapshot.Edges.Values, string.Join(' ', queries));
+
+        // ---- 1. type retrieval (by typeCos) + kneedle cut ----
+        var ranked = new List<TypeHit>();
+        foreach (var type in fieldsByType.Keys)
         {
-            var fCos = FieldCos(coord);
-            var pCos = 0f;
-            if (snapshot.Edges.TryGetValue(coord, out var edge))
+            if (snapshot.RootTypeNames.Contains(type))
             {
-                pCos = TypeCos(edge.Parent);
+                continue;
             }
-            return ApplyParentCos(fCos, pCos, config);
+            ranked.Add(new TypeHit(type, TypeCos(type)));
         }
-
-        float FieldScoreFor(string coord)
+        ranked.Sort(static (a, b) =>
         {
-            var eff = EffCos(coord);
-            return config.CosWeight * eff * eff + config.LexWeight * LexBonus(coord);
+            var c = b.Score.CompareTo(a.Score);
+            return c != 0 ? c : string.CompareOrdinal(a.Type, b.Type);
+        });
+        var typeHits = ranked.Count > config.TypesTopK ? ranked.GetRange(0, config.TypesTopK) : ranked;
+        if (typeHits.Count >= 3)
+        {
+            var knee = KneedleCut(typeHits, config.KneedleSensitivity);
+            if (knee < typeHits.Count)
+            {
+                typeHits = typeHits.GetRange(0, knee);
+            }
         }
-
-        // ---- Step 1: Type retrieval ----
-        var typeHits = snapshot.TypeIndex
-            .SearchTypes(query, config.TypesTopK, queryEmbedding)
-            .Where(h => h.Score >= config.MinTypeScore)
-            .ToList();
-        diagnostics.TopTypeHits = typeHits.Take(config.TypesTopK).ToList();
-
+        diagnostics.TopTypeHits = typeHits;
         if (typeHits.Count == 0)
         {
             return new SeededTypeTreeResult([], typeHits, 0, diagnostics);
         }
 
-        // ---- Step 2: Per-variant build ----
-        var variants = new List<Variant>(typeHits.Count);
+        // ---- 2. one budgeted greedy variant per anchor ----
+        var variants = new List<Variant>();
         foreach (var hit in typeHits)
         {
-            var variantDiag = new VariantDiag
+            var v = BuildVariant(hit.Type, snapshot, config, fieldsByType, Cos, TypeCos, lexBonus);
+            if (v.Coords.Count > 0)
             {
-                Anchor = hit.Type,
-                AnchorRrfScore = hit.Score,
-                AnchorTypeCos = TypeCos(hit.Type),
-            };
-            diagnostics.Variants.Add(variantDiag);
-
-            var v = BuildVariant(
-                snapshot, hit, config, FieldScoreFor, EffCos, variantDiag);
-            variants.Add(v);
+                variants.Add(v);
+            }
+        }
+        if (variants.Count == 0)
+        {
+            return new SeededTypeTreeResult([], typeHits, typeHits.Count, diagnostics);
         }
 
-        // ---- Step 3: Variant scoring + relevance-gated merge ----
+        // ---- 3. score variants: anchor relevance × concentration of its best fields ----
+        float ScoreVariant(Variant v)
+            => v.EffCosSq.Count == 0 ? 0f : v.AnchorTypeCos * SumTopK(v.EffCosSq, config.VariantTopK);
+
         var scored = variants
-            .Select(v => (Variant: v, Score: ScoreVariant(v, config)))
+            .Select(v => (Variant: v, Score: ScoreVariant(v)))
             .OrderByDescending(t => t.Score)
             .ThenBy(t => t.Variant.Anchor, StringComparer.Ordinal)
             .ToList();
 
-        // Pickless variants score 0; they should not become winner unless every
-        // variant is pickless (in which case we return empty).
-        var firstWithPicks = scored.FirstOrDefault(t => t.Variant.NumPicked > 0);
-        if (firstWithPicks.Variant is null)
-        {
-            // Nothing useful — record decisions and return empty
-            foreach (var t in scored)
-            {
-                var vd = diagnostics.Variants.First(d => d.Anchor == t.Variant.Anchor);
-                vd.MergeDecision = "skip:pickless";
-                vd.Score = t.Score;
-                vd.CoordCount = t.Variant.Coords.Count;
-            }
-            return new SeededTypeTreeResult([], typeHits, typeHits.Count, diagnostics);
-        }
-
-        var merged = new HashSet<string>(firstWithPicks.Variant.Coords, StringComparer.Ordinal);
-        var winnerTypeCos = TypeCos(firstWithPicks.Variant.Anchor);
-        var floor = config.RelevanceFloor * winnerTypeCos;
+        // ---- 4. merge winner with other relevant-enough anchors ----
+        var winner = scored[0].Variant;
+        var coords = new HashSet<string>(winner.Coords, StringComparer.Ordinal);
+        var floor = config.RelevanceFloor * winner.AnchorTypeCos;
         var mergedCount = 1;
-
-        // Mark winner
-        var winnerDiag = diagnostics.Variants.First(d => d.Anchor == firstWithPicks.Variant.Anchor);
-        winnerDiag.MergeDecision = "winner";
-        winnerDiag.Score = firstWithPicks.Score;
-        winnerDiag.CoordCount = firstWithPicks.Variant.Coords.Count;
-
-        foreach (var t in scored)
+        foreach (var (variant, score) in scored)
         {
-            if (ReferenceEquals(t.Variant, firstWithPicks.Variant))
+            var vd = new VariantDiag
             {
-                continue;
-            }
+                Anchor = variant.Anchor,
+                AnchorTypeCos = variant.AnchorTypeCos,
+                Score = score,
+                NumPicked = variant.EffCosSq.Count,
+                CoordCount = variant.Coords.Count,
+            };
+            diagnostics.Variants.Add(vd);
 
-            var vDiag = diagnostics.Variants.First(d => d.Anchor == t.Variant.Anchor);
-            vDiag.Score = t.Score;
-            vDiag.CoordCount = t.Variant.Coords.Count;
-
-            if (t.Variant.NumPicked == 0)
+            if (ReferenceEquals(variant, winner))
             {
-                vDiag.MergeDecision = "skip:pickless";
+                vd.MergeDecision = "winner";
                 continue;
             }
             if (mergedCount >= config.MergeMaxVariants)
             {
-                vDiag.MergeDecision = "skip:cap";
+                vd.MergeDecision = "skip:cap";
                 continue;
             }
-
-            // Gate A — anchor relevance
-            var vTypeCos = TypeCos(t.Variant.Anchor);
-            if (vTypeCos < floor)
+            if (variant.AnchorTypeCos < floor)
             {
-                vDiag.MergeDecision = "skip:gateA-typecos";
+                vd.MergeDecision = "skip:floor";
                 continue;
             }
-
-            // Gate B — content novelty (jaccard with currently merged set)
-            var overlap = JaccardSimilarity(t.Variant.Coords, merged);
-            vDiag.JaccardWithMerged = overlap;
-            if (overlap > config.MaxOverlap)
+            foreach (var c in variant.Coords)
             {
-                vDiag.MergeDecision = "skip:gateB-overlap";
-                continue;
-            }
-
-            // Accept
-            foreach (var c in t.Variant.Coords)
-            {
-                merged.Add(c);
+                coords.Add(c);
             }
             mergedCount++;
-            vDiag.MergeDecision = "merged";
+            vd.MergeDecision = "merged";
         }
 
-        var sorted = merged.OrderBy(s => s, StringComparer.Ordinal).ToList();
+        // ---- 5. make the slice a usable rooted schema ----
+        AddPathsToRoot(snapshot, config, coords);
+        EmitConnectionTraversal(coords, snapshot);
+        EmitRootEntries(coords, snapshot, config.RootFamilyDepth);
+        EmitConnectionTraversal(coords, snapshot); // new root collections may themselves be connections
+
+        // ---- 6. cold-branch prune (leaves always survive) ----
+        PruneColdBranches(snapshot, fieldsByType, Cos, coords, config.ColdPruneTau);
+
+        var sorted = coords.OrderBy(c => c, StringComparer.Ordinal).ToList();
         return new SeededTypeTreeResult(sorted, typeHits, typeHits.Count, diagnostics);
     }
 
-    /// <summary>
-    /// Build one variant: greedy pool-expand picker rooted at <paramref name="hit"/>.
-    /// The pool starts with the anchor's fields and grows whenever a pick
-    /// exposes a new object type (its fields are spliced in).
-    /// </summary>
+    internal sealed record Variant(string Anchor, float AnchorTypeCos, HashSet<string> Coords, List<float> EffCosSq);
+
     private static Variant BuildVariant(
+        string anchor,
         SchemaSliceIndexSnapshot snapshot,
-        TypeHit hit,
         SeededTypeTreeConfig config,
-        Func<string, float> fieldScore,
-        Func<string, float> effCos,
-        VariantDiag diag)
+        Dictionary<string, List<EdgeMetadata>> fieldsByType,
+        Func<string, float> cos,
+        Func<string, float> typeCos,
+        Func<string, float> lexBonus)
     {
-        var anchorType = hit.Type;
-        var selected = new HashSet<string>(StringComparer.Ordinal);
-        var costCalc = new FieldCostCalculator(
-            snapshot.Edges,
-            snapshot.TypeKindByName,
-            snapshot.RootTypeNames,
-            snapshot.MutationRoot,
-            snapshot.SubscriptionRoot,
-            config.UnwrapConnections);
-        costCalc.MarkTypeIncluded(anchorType);
-
-        var usedTokens = 0f;
-        var sumEffCosSq = 0f;
-        var numPicked = 0;
-
-        if (!snapshot.TypeIndex.FieldsByType.TryGetValue(anchorType, out var anchorFields)
-            || anchorFields.Count == 0)
+        var coords = new HashSet<string>(StringComparer.Ordinal);
+        var effCosSq = new List<float>();
+        var anchorTypeCos = typeCos(anchor);
+        var included = new HashSet<string>(StringComparer.Ordinal) { anchor };
+        if (FieldCostCalculator.UnwrapConnection(anchor) is { } anchorNode)
         {
-            return new Variant(anchorType, hit.Score, selected, sumEffCosSq, numPicked);
+            included.Add(anchorNode);
         }
 
-        var pool = new List<string>(anchorFields);
-        var inPool = new HashSet<string>(pool, StringComparer.Ordinal);
-        var expandedTypes = new HashSet<string>(StringComparer.Ordinal) { anchorType };
-
-        while (pool.Count > 0 && usedTokens < config.PerVariantBudget)
+        if (!fieldsByType.TryGetValue(anchor, out var anchorFields) || anchorFields.Count == 0)
         {
-            if (expandedTypes.Count > config.MaxExpandedTypes)
-            {
-                break;
-            }
+            return new Variant(anchor, anchorTypeCos, coords, effCosSq);
+        }
 
-            // Find argmax by efficiency, with re-cost at decision time
-            string? bestCoord = null;
-            var bestScore = 0f;
+        float EffCos(string coord)
+        {
+            var own = cos(coord);
+            if (!snapshot.Edges.TryGetValue(coord, out var edge))
+            {
+                return own;
+            }
+            return config.ParentCosBlend * typeCos(edge.Parent) + (1f - config.ParentCosBlend) * own;
+        }
+        float FieldScore(string coord)
+        {
+            var ec = EffCos(coord);
+            return config.CosWeight * ec * ec + config.LexWeight * lexBonus(coord);
+        }
+        // Cost = how much NEW schema a field drags in (keeps the expansion clustered).
+        float FieldCost(string coord)
+        {
+            if (!snapshot.Edges.TryGetValue(coord, out var edge))
+            {
+                return 1f;
+            }
+            var rt = edge.ReturnType;
+            if ((snapshot.MutationRoot is not null && rt == snapshot.MutationRoot)
+                || (snapshot.SubscriptionRoot is not null && rt == snapshot.SubscriptionRoot))
+            {
+                return 999f;
+            }
+            if (included.Contains(rt))
+            {
+                return 1f;
+            }
+            var unwrapped = FieldCostCalculator.UnwrapConnection(rt);
+            if (unwrapped is not null && included.Contains(unwrapped))
+            {
+                return 2f;
+            }
+            if (!fieldsByType.ContainsKey(rt))
+            {
+                return 1f; // scalar / enum / union (no fields)
+            }
+            return unwrapped is not null ? 10f : 8f; // fresh connection : fresh object
+        }
+
+        var pool = new List<PoolEntry>();
+        var inPool = new HashSet<string>(StringComparer.Ordinal);
+        var expanded = new HashSet<string>(StringComparer.Ordinal) { anchor };
+
+        void AddType(string type, int hop)
+        {
+            if (expanded.Contains(type) || expanded.Count >= config.MaxExpandedTypes)
+            {
+                return;
+            }
+            if (hop > 0 && typeCos(type) < config.PoolEntryTypeCosFloor)
+            {
+                return;
+            }
+            expanded.Add(type);
+            if (!fieldsByType.TryGetValue(type, out var fields))
+            {
+                return;
+            }
+            foreach (var f in fields)
+            {
+                if (inPool.Add(f.Coordinate) && !coords.Contains(f.Coordinate))
+                {
+                    pool.Add(new PoolEntry(f.Coordinate, FieldScore(f.Coordinate), hop));
+                }
+            }
+        }
+
+        foreach (var f in anchorFields)
+        {
+            if (inPool.Add(f.Coordinate))
+            {
+                pool.Add(new PoolEntry(f.Coordinate, FieldScore(f.Coordinate), 0));
+            }
+        }
+
+        var used = 0f;
+        while (used < config.PerVariantBudget && pool.Count > 0)
+        {
+            var bestIdx = -1;
+            var bestEff = float.NegativeInfinity;
             var bestCost = 0f;
-            var bestEff = 0f;
-            foreach (var c in pool)
+            for (var k = 0; k < pool.Count; k++)
             {
-                if (selected.Contains(c))
+                var p = pool[k];
+                if (coords.Contains(p.Coord))
                 {
                     continue;
                 }
-                var score = fieldScore(c);
-                var cost = costCalc.Cost(c);
-                if (cost <= 0f)
+                var cost = FieldCost(p.Coord);
+                var eff = p.Score / cost;
+                if (eff < config.EfficiencyThreshold || used + cost > config.PerVariantBudget)
                 {
                     continue;
                 }
-                var eff = score / cost;
-                if (eff < config.EfficiencyThreshold)
+                if (eff > bestEff)
                 {
-                    continue;
-                }
-                if (usedTokens + cost > config.PerVariantBudget)
-                {
-                    continue;
-                }
-                if (bestCoord is null || eff > bestEff)
-                {
-                    bestCoord = c;
-                    bestScore = score;
-                    bestCost = cost;
                     bestEff = eff;
+                    bestIdx = k;
+                    bestCost = cost;
                 }
             }
-
-            if (bestCoord is null)
+            if (bestIdx < 0)
             {
                 break;
             }
 
-            selected.Add(bestCoord);
-            usedTokens += bestCost;
-            var ec = effCos(bestCoord);
-            sumEffCosSq += ec * ec;
-            numPicked++;
-            diag.Picks.Add(new PickRecord(bestCoord, bestScore, bestCost, bestEff, "picked"));
+            var win = pool[bestIdx];
+            pool[bestIdx] = pool[^1];
+            pool.RemoveAt(pool.Count - 1);
+            coords.Add(win.Coord);
+            used += bestCost;
+            var ec = EffCos(win.Coord);
+            effCosSq.Add(ec * ec);
 
-            // Expand pool if return type is a new object (or connection-wrapper of one)
-            if (snapshot.Edges.TryGetValue(bestCoord, out var edge))
+            if (snapshot.Edges.TryGetValue(win.Coord, out var edge))
             {
-                var returnType = edge.ReturnType;
-                costCalc.MarkTypeIncluded(returnType);
-
-                var expandInto = config.UnwrapConnections
-                    ? (FieldCostCalculator.UnwrapConnection(returnType) ?? returnType)
-                    : returnType;
-
-                if (!string.IsNullOrEmpty(expandInto)
-                    && snapshot.FanOut.ContainsKey(expandInto)
-                    && !expandedTypes.Contains(expandInto)
-                    && snapshot.TypeIndex.FieldsByType.TryGetValue(expandInto, out var newFields))
+                var rt = edge.ReturnType;
+                included.Add(rt);
+                if (FieldCostCalculator.UnwrapConnection(rt) is { } node)
                 {
-                    expandedTypes.Add(expandInto);
-                    foreach (var f in newFields)
+                    included.Add(node);
+                    // Expand THROUGH the connection wrapper (meta-fields become candidates)
+                    // and into the node type.
+                    if (snapshot.FanOut.ContainsKey(rt))
                     {
-                        if (!inPool.Contains(f) && !selected.Contains(f))
+                        AddType(rt, win.Hop + 1);
+                    }
+                    if (snapshot.FanOut.ContainsKey(node))
+                    {
+                        AddType(node, win.Hop + 1);
+                    }
+                }
+                else if (snapshot.FanOut.ContainsKey(rt))
+                {
+                    AddType(rt, win.Hop + 1);
+                }
+            }
+        }
+
+        AddPathsToRootFor(snapshot, config, anchor, coords);
+        return new Variant(anchor, anchorTypeCos, coords, effCosSq);
+    }
+
+    private readonly record struct PoolEntry(string Coord, float Score, int Hop);
+
+    // ─── Lexical signal: BM25-ish token overlap + character-trigram, fused by max ───
+
+    private static Func<string, float> BuildLexBonus(IEnumerable<EdgeMetadata> fields, string query)
+    {
+        var qTokens = new HashSet<string>(Tokenize(query), StringComparer.Ordinal);
+        if (qTokens.Count == 0)
+        {
+            return static _ => 0f;
+        }
+        var qTris = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var t in qTokens)
+        {
+            for (var k = 0; k + 3 <= t.Length; k++)
+            {
+                qTris.Add(t.Substring(k, 3));
+            }
+        }
+
+        var scored = new List<(string Coord, int Tok, int Tri)>();
+        foreach (var f in fields)
+        {
+            var ft = Tokenize(f.Field);
+            var tok = 0;
+            foreach (var t in ft)
+            {
+                if (qTokens.Contains(t))
+                {
+                    tok++;
+                }
+            }
+            var text = string.Concat(ft);
+            var tri = 0;
+            for (var k = 0; k + 3 <= text.Length; k++)
+            {
+                if (qTris.Contains(text.Substring(k, 3)))
+                {
+                    tri++;
+                }
+            }
+            if (tok > 0 || tri > 0)
+            {
+                scored.Add((f.Coordinate, tok, tri));
+            }
+        }
+
+        var bmRank = new Dictionary<string, int>(StringComparer.Ordinal);
+        var triRank = new Dictionary<string, int>(StringComparer.Ordinal);
+        var byTok = scored.Where(s => s.Tok > 0)
+            .OrderByDescending(s => s.Tok).ThenBy(s => s.Coord, StringComparer.Ordinal).ToList();
+        for (var k = 0; k < byTok.Count && k < 200; k++)
+        {
+            bmRank[byTok[k].Coord] = k + 1;
+        }
+        var byTri = scored.Where(s => s.Tri > 0)
+            .OrderByDescending(s => s.Tri).ThenBy(s => s.Coord, StringComparer.Ordinal).ToList();
+        for (var k = 0; k < byTri.Count && k < 200; k++)
+        {
+            triRank[byTri[k].Coord] = k + 1;
+        }
+
+        return coord =>
+        {
+            var fromBm = bmRank.TryGetValue(coord, out var b) ? 1f / MathF.Log2(2 + b) : 0f;
+            var fromTri = triRank.TryGetValue(coord, out var t) ? 1f / MathF.Log2(2 + t) : 0f;
+            return MathF.Max(fromBm, fromTri);
+        };
+    }
+
+    private static List<string> Tokenize(string s)
+    {
+        var result = new List<string>();
+        var sb = new System.Text.StringBuilder();
+        foreach (var ch in s.ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(ch))
+            {
+                sb.Append(ch);
+            }
+            else
+            {
+                if (sb.Length > 1)
+                {
+                    result.Add(sb.ToString());
+                }
+                sb.Clear();
+            }
+        }
+        if (sb.Length > 1)
+        {
+            result.Add(sb.ToString());
+        }
+        return result;
+    }
+
+    // ─── Kneedle elbow cut ───────────────────────────────────────────────────
+
+    internal static int KneedleCut(IReadOnlyList<TypeHit> hits, float sensitivity)
+    {
+        var n = hits.Count;
+        if (n < 3)
+        {
+            return n;
+        }
+        var maxScore = hits[0].Score;
+        var minScore = hits[n - 1].Score;
+        var range = maxScore - minScore;
+        if (range <= 0f)
+        {
+            return n;
+        }
+        var bestKnee = -1;
+        var bestExcess = 0f;
+        for (var i = 1; i <= n - 2; i++)
+        {
+            var excess = (hits[i].Score - minScore) / range - (1f - (float)i / (n - 1));
+            if (excess > bestExcess)
+            {
+                bestExcess = excess;
+                bestKnee = i;
+            }
+        }
+        return bestKnee < 0 || bestExcess < sensitivity ? n : bestKnee + 1;
+    }
+
+    private static float SumTopK(IReadOnlyList<float> values, int k)
+    {
+        if (values.Count == 0 || k <= 0)
+        {
+            return 0f;
+        }
+        if (values.Count <= k)
+        {
+            var all = 0f;
+            foreach (var x in values)
+            {
+                all += x;
+            }
+            return all;
+        }
+        var sorted = new List<float>(values);
+        sorted.Sort(static (a, b) => b.CompareTo(a));
+        var sum = 0f;
+        for (var i = 0; i < k; i++)
+        {
+            sum += sorted[i];
+        }
+        return sum;
+    }
+
+    // ─── Paths-to-root ───────────────────────────────────────────────────────
+
+    private static void AddPathsToRoot(
+        SchemaSliceIndexSnapshot snapshot, SeededTypeTreeConfig config, HashSet<string> coords)
+    {
+        var anchorTypes = TypesTouchedBy(coords, snapshot);
+        foreach (var c in snapshot.PathsResolver.Closure(
+            anchorTypes, config.PathsMaxPerType, config.PathsMaxDepth,
+            includeMutationPaths: false, expandConnectionWrappers: true))
+        {
+            coords.Add(c);
+        }
+    }
+
+    private static void AddPathsToRootFor(
+        SchemaSliceIndexSnapshot snapshot, SeededTypeTreeConfig config, string anchor, HashSet<string> coords)
+    {
+        var anchorTypes = TypesTouchedBy(coords, snapshot);
+        anchorTypes.Add(anchor);
+        foreach (var c in snapshot.PathsResolver.Closure(
+            anchorTypes, config.PathsMaxPerType, config.PathsMaxDepth,
+            includeMutationPaths: false, expandConnectionWrappers: true))
+        {
+            coords.Add(c);
+        }
+    }
+
+    // ─── Connection / root-entry emission ────────────────────────────────────
+
+    private static bool IsConnectionLike(string typeName, SchemaSliceIndexSnapshot snapshot)
+        => FieldCostCalculator.UnwrapConnection(typeName) is not null
+            && snapshot.KnownObjectLikeTypes.Contains(typeName);
+
+    private static string? ConnectionNodeType(string connType, SchemaSliceIndexSnapshot snapshot)
+    {
+        if (snapshot.TypeToFields.TryGetValue(connType, out var fields))
+        {
+            foreach (var coord in fields)
+            {
+                if (snapshot.Edges.TryGetValue(coord, out var e)
+                    && string.Equals(e.Field, "nodes", StringComparison.Ordinal))
+                {
+                    return e.ReturnType;
+                }
+            }
+            foreach (var coord in fields)
+            {
+                if (snapshot.Edges.TryGetValue(coord, out var e)
+                    && string.Equals(e.Field, "edges", StringComparison.Ordinal)
+                    && snapshot.TypeToFields.TryGetValue(e.ReturnType, out var edgeFields))
+                {
+                    foreach (var ec in edgeFields)
+                    {
+                        if (snapshot.Edges.TryGetValue(ec, out var ee)
+                            && string.Equals(ee.Field, "node", StringComparison.Ordinal))
                         {
-                            pool.Add(f);
-                            inPool.Add(f);
+                            return ee.ReturnType;
                         }
                     }
                 }
             }
         }
+        var stripped = FieldCostCalculator.UnwrapConnection(connType);
+        return stripped is not null && snapshot.KnownObjectLikeTypes.Contains(stripped) ? stripped : null;
+    }
 
-        // Paths-to-root closure: every kept type's path back to a root is included
-        var preClosureCount = selected.Count;
-        if (config.PathsToRoot.Enabled)
+    private static HashSet<string> TypesTouchedBy(
+        IReadOnlyCollection<string> coords, SchemaSliceIndexSnapshot snapshot)
+    {
+        var types = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var c in coords)
         {
-            var anchorTypes = new HashSet<string>(StringComparer.Ordinal) { anchorType };
-            foreach (var c in selected)
+            if (snapshot.Edges.TryGetValue(c, out var e))
             {
-                if (snapshot.Edges.TryGetValue(c, out var edge))
+                types.Add(e.Parent);
+                types.Add(e.ReturnType);
+            }
+        }
+        return types;
+    }
+
+    /// <summary>§6.3 — force nodes/edges(→node) on every selected connection type.</summary>
+    internal static void EmitConnectionTraversal(HashSet<string> coords, SchemaSliceIndexSnapshot snapshot)
+    {
+        var toAdd = new List<string>();
+        foreach (var type in TypesTouchedBy(coords, snapshot))
+        {
+            if (!IsConnectionLike(type, snapshot)
+                || !snapshot.TypeToFields.TryGetValue(type, out var fields))
+            {
+                continue;
+            }
+            foreach (var coord in fields)
+            {
+                if (!snapshot.Edges.TryGetValue(coord, out var e))
                 {
-                    anchorTypes.Add(edge.Parent);
-                    anchorTypes.Add(edge.ReturnType);
+                    continue;
+                }
+                if (string.Equals(e.Field, "nodes", StringComparison.Ordinal)
+                    || string.Equals(e.Field, "node", StringComparison.Ordinal))
+                {
+                    toAdd.Add(coord);
+                }
+                else if (string.Equals(e.Field, "edges", StringComparison.Ordinal))
+                {
+                    toAdd.Add(coord);
+                    if (snapshot.TypeToFields.TryGetValue(e.ReturnType, out var edgeFields))
+                    {
+                        foreach (var ec in edgeFields)
+                        {
+                            if (snapshot.Edges.TryGetValue(ec, out var ee)
+                                && string.Equals(ee.Field, "node", StringComparison.Ordinal))
+                            {
+                                toAdd.Add(ec);
+                            }
+                        }
+                    }
                 }
             }
-            var closure = snapshot.PathsResolver.Closure(
-                anchorTypes,
-                maxPaths: config.PathsToRoot.MaxPathsPerType,
-                maxDepth: config.PathsToRoot.MaxDepth,
-                includeMutationPaths: config.PathsToRoot.IncludeMutationPaths,
-                expandConnectionWrappers: config.PathsToRoot.ExpandConnectionWrappers);
-            foreach (var coord in closure)
+        }
+        foreach (var c in toAdd)
+        {
+            coords.Add(c);
+        }
+    }
+
+    /// <summary>Bounded return-type family of a root field (unwrapping connections to the node).</summary>
+    private static HashSet<string> RootFieldFamily(string returnType, int depth, SchemaSliceIndexSnapshot snapshot)
+    {
+        var family = new HashSet<string>(StringComparer.Ordinal);
+        var cur = returnType;
+        var hops = 0;
+        while (cur is not null && family.Add(cur))
+        {
+            if (!IsConnectionLike(cur, snapshot))
             {
-                selected.Add(coord);
+                break;
+            }
+            var node = ConnectionNodeType(cur, snapshot);
+            if (node is null)
+            {
+                break;
+            }
+            if (hops >= Math.Max(1, depth))
+            {
+                family.Add(node);
+                break;
+            }
+            cur = node;
+            hops++;
+        }
+        return family;
+    }
+
+    /// <summary>§6.2 — emit query-root fields whose return-type family hits a selected type.</summary>
+    internal static void EmitRootEntries(
+        HashSet<string> coords, SchemaSliceIndexSnapshot snapshot, int rootFamilyDepth = 1)
+    {
+        if (!snapshot.TypeToFields.TryGetValue(snapshot.QueryRoot, out var rootFields))
+        {
+            return;
+        }
+        var selectedTypes = TypesTouchedBy(coords, snapshot);
+        if (selectedTypes.Count == 0)
+        {
+            return;
+        }
+        foreach (var rootCoord in rootFields)
+        {
+            if (coords.Contains(rootCoord) || !snapshot.Edges.TryGetValue(rootCoord, out var e))
+            {
+                continue;
+            }
+            foreach (var fam in RootFieldFamily(e.ReturnType, rootFamilyDepth, snapshot))
+            {
+                if (selectedTypes.Contains(fam))
+                {
+                    coords.Add(rootCoord);
+                    break;
+                }
             }
         }
-
-        diag.NumPicked = numPicked;
-        diag.UsedTokens = usedTokens;
-        diag.PathClosureAdded = selected.Count - preClosureCount;
-        return new Variant(anchorType, hit.Score, selected, sumEffCosSq, numPicked);
     }
 
-    private static float ScoreVariant(Variant v, SeededTypeTreeConfig config)
-    {
-        if (v.NumPicked == 0)
-        {
-            return 0f;
-        }
-        return config.VariantScoreMode switch
-        {
-            VariantScoreMode.Sum        => v.SumEffCosSq,
-            VariantScoreMode.MeanXLogN  => v.SumEffCosSq / v.NumPicked * MathF.Log2(2 + v.NumPicked),
-            VariantScoreMode.AnchorRrf  => v.AnchorRrfScore * v.SumEffCosSq,
-            _ => v.SumEffCosSq,
-        };
-    }
+    // ─── Cold-branch prune ───────────────────────────────────────────────────
 
-    internal static float JaccardSimilarity(IReadOnlyCollection<string> a, IReadOnlyCollection<string> b)
+    /// <summary>
+    /// Drop object subtrees the expansion opened that hold no field ≥ τ. Every
+    /// LEAF (scalar/enum return) is kept, so a cold must-leaf survives; only cold
+    /// object connectors into cold subtrees are removed.
+    /// </summary>
+    private static void PruneColdBranches(
+        SchemaSliceIndexSnapshot snapshot,
+        Dictionary<string, List<EdgeMetadata>> fieldsByType,
+        Func<string, float> cos,
+        HashSet<string> coords,
+        float tau)
     {
-        if (a.Count == 0 && b.Count == 0)
+        if (tau <= 0f)
         {
-            return 0f;
+            return;
         }
-        var aSet = a as HashSet<string> ?? new HashSet<string>(a, StringComparer.Ordinal);
-        var bSet = b as HashSet<string> ?? new HashSet<string>(b, StringComparer.Ordinal);
-        var smaller = aSet.Count <= bSet.Count ? aSet : bSet;
-        var larger = aSet.Count > bSet.Count ? aSet : bSet;
-        var inter = 0;
-        foreach (var x in smaller)
+
+        var adj = new Dictionary<string, List<(string Coord, string Ret)>>(StringComparer.Ordinal);
+        foreach (var c in coords)
         {
-            if (larger.Contains(x))
+            if (!snapshot.Edges.TryGetValue(c, out var e))
             {
-                inter++;
+                continue;
+            }
+            if (!adj.TryGetValue(e.Parent, out var list))
+            {
+                list = [];
+                adj[e.Parent] = list;
+            }
+            list.Add((c, e.ReturnType));
+        }
+
+        var memo = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var inProgress = new HashSet<string>(StringComparer.Ordinal);
+        bool HasWarm(string type)
+        {
+            if (memo.TryGetValue(type, out var m))
+            {
+                return m;
+            }
+            if (!inProgress.Add(type))
+            {
+                return false; // cycle guard
+            }
+            var warm = false;
+            if (adj.TryGetValue(type, out var children))
+            {
+                foreach (var (coord, ret) in children)
+                {
+                    if (cos(coord) >= tau || HasWarm(ret))
+                    {
+                        warm = true;
+                        break;
+                    }
+                }
+            }
+            inProgress.Remove(type);
+            memo[type] = warm;
+            return warm;
+        }
+
+        foreach (var c in coords.ToList())
+        {
+            if (!snapshot.Edges.TryGetValue(c, out var e))
+            {
+                continue;
+            }
+            var parentLive = snapshot.RootTypeNames.Contains(e.Parent) || HasWarm(e.Parent);
+            var isLeaf = !fieldsByType.ContainsKey(e.ReturnType);
+            if (!(parentLive && (isLeaf || cos(c) >= tau || HasWarm(e.ReturnType))))
+            {
+                coords.Remove(c);
             }
         }
-        var union = aSet.Count + bSet.Count - inter;
-        return union == 0 ? 0f : (float)inter / union;
-    }
-
-    internal static float ApplyParentCos(float fieldCos, float parentCos, SeededTypeTreeConfig config)
-    {
-        return config.ParentCosMode switch
-        {
-            ParentCosMode.Floor  => MathF.Max(fieldCos, config.ParentCosFloor * parentCos),
-            ParentCosMode.Blend  => config.ParentCosBlend * parentCos + (1f - config.ParentCosBlend) * fieldCos,
-            ParentCosMode.Rescue => fieldCos < 0.3f
-                ? MathF.Max(fieldCos, config.ParentCosBlend * parentCos)
-                : fieldCos,
-            _ => fieldCos,
-        };
-    }
-
-    /// <summary>
-    /// Lexical bonus from a coordinate's BM25 and trigram ranks (1-indexed).
-    /// </summary>
-    internal static float ComputeLexBonus(int bm25Rank, int triRank)
-    {
-        var fromBm25 = bm25Rank > 0 ? 1f / MathF.Log2(2 + bm25Rank) : 0f;
-        var fromTri = triRank > 0 ? 1f / MathF.Log2(2 + triRank) : 0f;
-        return MathF.Max(fromBm25, fromTri);
-    }
-
-    /// <summary>
-    /// Field score combining cosine and lexical bonus, with parent-cos applied
-    /// per the configured mode.
-    /// </summary>
-    internal static float ComputeFieldScore(
-        float fieldCos,
-        float lexBonus,
-        float parentTypeCos,
-        SeededTypeTreeConfig config)
-    {
-        var eff = ApplyParentCos(fieldCos, parentTypeCos, config);
-        return config.CosWeight * eff * eff + config.LexWeight * lexBonus;
     }
 
     private static float CosineSim(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
@@ -552,11 +857,4 @@ internal static class SeededTypeTreeStrategy
         }
         return dot / (MathF.Sqrt(na) * MathF.Sqrt(nb));
     }
-
-    internal sealed record Variant(
-        string Anchor,
-        float AnchorRrfScore,
-        HashSet<string> Coords,
-        float SumEffCosSq,
-        int NumPicked);
 }
